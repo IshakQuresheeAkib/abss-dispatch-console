@@ -1,13 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  auth,
   DEFAULT_DRIVER_ID,
   DEMO_ACCOUNTS,
   getRoleForEmail,
-  isFirebaseConfigured,
 } from './firebase';
 
 describe('firebase config and role helper', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
   it('maps admin email case-insensitively to admin role', () => {
     expect(getRoleForEmail('admin@dispatch.demo')).toBe('admin');
     expect(getRoleForEmail('ADMIN@DISPATCH.DEMO')).toBe('admin');
@@ -28,8 +31,14 @@ describe('firebase config and role helper', () => {
     expect(DEFAULT_DRIVER_ID).toBe('driver@dispatch.demo');
   });
 
-  it('guards Firebase initialization when env vars are missing', () => {
-    expect(isFirebaseConfigured).toBe(false);
-    expect(auth).toBeNull();
+  it('guards Firebase initialization when env vars are missing', async () => {
+    vi.resetModules();
+    vi.stubEnv('VITE_FIREBASE_API_KEY', '');
+    vi.stubEnv('VITE_FIREBASE_AUTH_DOMAIN', '');
+    vi.stubEnv('VITE_FIREBASE_PROJECT_ID', '');
+
+    const fresh = await import('./firebase');
+    expect(fresh.isFirebaseConfigured).toBe(false);
+    expect(fresh.auth).toBeNull();
   });
 });
