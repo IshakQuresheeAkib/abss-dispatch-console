@@ -33,7 +33,7 @@ export function PriorityChip({ priority }: { priority: ShipmentPriority }) {
         bgcolor: tone.bg,
         borderColor: tone.border,
         color: tone.text,
-        fontSize: '0.72rem',
+        fontSize: '0.75rem',
         '& .MuiChip-label': {
           px: 0.875,
         },
@@ -59,7 +59,7 @@ export function StatusChip({ status }: { status: ShipmentStatus }) {
         bgcolor: tone.bg,
         borderColor: tone.border,
         color: tone.text,
-        fontSize: '0.72rem',
+        fontSize: '0.75rem',
         '& .MuiChip-label': {
           px: 0.875,
         },

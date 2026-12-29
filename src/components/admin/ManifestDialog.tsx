@@ -86,7 +86,7 @@ export function ManifestDialog({ shipment, open, onClose }: ManifestDialogProps)
                 sx={{
                   height: 22,
                   fontFamily: MONO_FONT,
-                  fontSize: '0.72rem',
+                  fontSize: '0.75rem',
                   bgcolor: 'surface.raised',
                   borderColor: 'divider',
                   color: 'text.secondary',
@@ -190,7 +190,7 @@ export function ManifestDialog({ shipment, open, onClose }: ManifestDialogProps)
                 fontFamily: MONO_FONT,
                 fontVariantNumeric: 'tabular-nums',
                 color: 'primary.main',
-                fontWeight: 600,
+                fontWeight: 500,
               }}
             >
               {formatCurrency(shipment.codTotal)}

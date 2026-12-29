@@ -305,7 +305,7 @@ const ShipmentTableRow = memo(function ShipmentTableRow({
             {shipment.city}{' '}
             <Box
               component="span"
-              sx={{ fontFamily: MONO_FONT, fontSize: '0.78rem', color: 'text.disabled' }}
+              sx={{ fontFamily: MONO_FONT, fontSize: '0.75rem', color: 'text.disabled' }}
             >
               / {shipment.postalCode}
             </Box>

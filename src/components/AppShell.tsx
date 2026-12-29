@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react';
-import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import LogoutIcon from '@mui/icons-material/Logout';
 import {
   AppBar,
@@ -27,16 +26,31 @@ export function BrandMark() {
       sx={{
         width: 28,
         height: 28,
-        borderRadius: '6px',
-        bgcolor: 'primary.main',
-        color: 'primary.contrastText',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         flexShrink: 0,
       }}
     >
-      <LocalShippingOutlinedIcon sx={{ fontSize: 17 }} />
+      <svg
+        width="28"
+        height="28"
+        viewBox="0 0 32 32"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        focusable="false"
+      >
+        <rect width="32" height="32" rx="7" fill="#C2410C" />
+        <path
+          d="M8.5 21.5C15.5 21.5 16.5 10.5 23.5 10.5"
+          stroke="#FFFFFF"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+        />
+        <circle cx="8.5" cy="21.5" r="3.4" fill="#FFFFFF" />
+        <circle cx="23.5" cy="10.5" r="3.4" fill="#FFFFFF" />
+        <circle cx="23.5" cy="10.5" r="1.45" fill="#C2410C" />
+      </svg>
     </Box>
   );
 }
@@ -96,8 +110,8 @@ export function AppShell({ title, children }: AppShellProps) {
                 component="div"
                 noWrap
                 sx={{
-                  fontWeight: 600,
-                  fontSize: '0.975rem',
+                  fontWeight: 500,
+                  fontSize: '1rem',
                   color: 'text.primary',
                 }}
               >

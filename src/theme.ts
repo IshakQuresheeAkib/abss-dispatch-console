@@ -1,6 +1,6 @@
 import { createTheme } from '@mui/material/styles';
 
-export const MONO_FONT = "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
+export const MONO_FONT = "'Chivo Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
 
 export const MOTION = {
   easeOut: 'cubic-bezier(0.23, 1, 0.32, 1)',
@@ -109,18 +109,18 @@ export const theme = createTheme({
     },
   },
   typography: {
-    fontFamily: "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+    fontFamily: "'Chivo', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
     h4: {
       fontWeight: 500,
       fontSize: '1.875rem',
       lineHeight: 1.15,
-      letterSpacing: '-0.02em',
+      letterSpacing: '-0.015em',
     },
     h5: {
       fontWeight: 500,
       fontSize: '1.375rem',
       lineHeight: 1.25,
-      letterSpacing: '-0.015em',
+      letterSpacing: '-0.01em',
     },
     h6: {
       fontWeight: 500,

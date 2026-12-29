@@ -136,7 +136,7 @@ export function LoginPage() {
           <Stack spacing={1}>
             <Stack direction="row" spacing={1.25} alignItems="center">
               <BrandMark />
-              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 500 }}>
                 DispatchFlow Console
               </Typography>
             </Stack>
@@ -267,7 +267,7 @@ export function LoginPage() {
             <Typography
               variant="caption"
               color="text.secondary"
-              sx={{ fontFamily: MONO_FONT, textAlign: 'center', fontSize: '0.72rem' }}
+              sx={{ fontFamily: MONO_FONT, textAlign: 'center', fontSize: '0.75rem' }}
             >
               {DEMO_ACCOUNTS.admin.email} · {DEMO_ACCOUNTS.driver.email}
             </Typography>
