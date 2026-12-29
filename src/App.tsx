@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { RouteGuard } from './components/RouteGuard';
 import { useAuth } from './context/AuthContext';
+import { AdminPage } from './pages/AdminPage';
 import { LoginPage } from './pages/LoginPage';
 import { useAppDispatch } from './store';
 import { seedShipmentsIfEmpty } from './store/shipmentsSlice';
@@ -32,21 +33,6 @@ function FallbackRedirect() {
       to={user.role === 'admin' ? '/admin' : '/workspace'}
       replace
     />
-  );
-}
-
-function AdminPlaceholder() {
-  return (
-    <AppShell title="DispatchFlow Console">
-      <Paper sx={{ p: 3 }}>
-        <Typography variant="h5" gutterBottom>
-          Admin Dispatch Dashboard
-        </Typography>
-        <Typography color="text.secondary">
-          Dispatch queue, route assignments, and shipment management are ready to load here.
-        </Typography>
-      </Paper>
-    </AppShell>
   );
 }
 
@@ -88,7 +74,7 @@ export function App() {
           path="/admin"
           element={
             <RouteGuard allowedRole="admin">
-              <AdminPlaceholder />
+              <AdminPage />
             </RouteGuard>
           }
         />
