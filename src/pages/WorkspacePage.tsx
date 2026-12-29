@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   closestCenter,
   DndContext,
@@ -31,14 +31,17 @@ import { SortableStopCard } from '../components/driver/SortableStopCard';
 import { DEFAULT_DRIVER_ID } from '../config/firebase';
 import { useAuth } from '../context/AuthContext';
 import { useAppDispatch, useAppSelector } from '../store';
-import { selectDriverKpis, selectDriverShipments } from '../store/selectors';
+import {
+  selectDriverKpis,
+  selectDriverShipments,
+  selectShipmentById,
+} from '../store/selectors';
 import {
   reorderDriverRoute,
   seedShipmentsIfEmpty,
   updateShipmentStatus,
 } from '../store/shipmentsSlice';
-import { MONO_FONT, PALETTE } from '../theme';
-import type { Shipment } from '../types/shipment';
+import { MONO_FONT } from '../theme';
 
 export function WorkspacePage() {
   const dispatch = useAppDispatch();
@@ -53,7 +56,15 @@ export function WorkspacePage() {
   const error = useAppSelector((state) => state.shipments.error);
   const totalShipmentCount = useAppSelector((state) => state.shipments.ids.length);
 
-  const [failureShipment, setFailureShipment] = useState<Shipment | null>(null);
+  const [failureShipmentId, setFailureShipmentId] = useState<string | null>(null);
+  const failureShipment = useAppSelector((state) =>
+    selectShipmentById(state, failureShipmentId),
+  );
+
+  const shipmentIds = useMemo(
+    () => shipments.map((shipment) => shipment.id),
+    [shipments],
+  );
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -64,59 +75,83 @@ export function WorkspacePage() {
     }),
   );
 
-  const firstPendingIndex = shipments.findIndex(
-    (s) => s.status !== 'Delivered' && s.status !== 'Failed',
+  const firstPendingIndex = useMemo(
+    () =>
+      shipments.findIndex(
+        (shipment) =>
+          shipment.status !== 'Delivered' && shipment.status !== 'Failed',
+      ),
+    [shipments],
   );
 
-  const handleDragEnd = (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over || active.id === over.id) {
-      return;
-    }
+  const handleDragEnd = useCallback(
+    (event: DragEndEvent) => {
+      const { active, over } = event;
+      if (!over || active.id === over.id) {
+        return;
+      }
 
-    const ids = shipments.map((s) => s.id);
-    const oldIndex = ids.indexOf(String(active.id));
-    const newIndex = ids.indexOf(String(over.id));
+      const oldIndex = shipmentIds.indexOf(String(active.id));
+      const newIndex = shipmentIds.indexOf(String(over.id));
 
-    if (oldIndex === -1 || newIndex === -1) {
-      return;
-    }
+      if (oldIndex === -1 || newIndex === -1) {
+        return;
+      }
 
-    const orderedIds = arrayMove(ids, oldIndex, newIndex);
-    dispatch(reorderDriverRoute({ driverId, orderedIds }));
-  };
+      dispatch(
+        reorderDriverRoute({
+          driverId,
+          orderedIds: arrayMove(shipmentIds, oldIndex, newIndex),
+        }),
+      );
+    },
+    [dispatch, driverId, shipmentIds],
+  );
 
-  const handleMove = (fromIndex: number, toIndex: number) => {
-    if (
-      toIndex < 0 ||
-      toIndex >= shipments.length ||
-      fromIndex === toIndex
-    ) {
-      return;
-    }
+  const handleMove = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      if (
+        toIndex < 0 ||
+        toIndex >= shipmentIds.length ||
+        fromIndex === toIndex
+      ) {
+        return;
+      }
 
-    const orderedIds = arrayMove(
-      shipments.map((s) => s.id),
-      fromIndex,
-      toIndex,
-    );
-    dispatch(reorderDriverRoute({ driverId, orderedIds }));
-  };
+      dispatch(
+        reorderDriverRoute({
+          driverId,
+          orderedIds: arrayMove(shipmentIds, fromIndex, toIndex),
+        }),
+      );
+    },
+    [dispatch, driverId, shipmentIds],
+  );
 
-  const handleDeliver = (shipmentId: string) => {
-    dispatch(updateShipmentStatus({ shipmentId, status: 'Delivered' }));
-  };
+  const handleDeliver = useCallback(
+    (shipmentId: string) => {
+      dispatch(updateShipmentStatus({ shipmentId, status: 'Delivered' }));
+    },
+    [dispatch],
+  );
 
-  const handleFailureSubmit = (shipmentId: string, note: string) => {
-    dispatch(
-      updateShipmentStatus({
-        shipmentId,
-        status: 'Failed',
-        driverNote: note,
-      }),
-    );
-    setFailureShipment(null);
-  };
+  const handleOpenFailureDialog = useCallback((shipmentId: string) => {
+    setFailureShipmentId(shipmentId);
+  }, []);
+
+  const handleFailureSubmit = useCallback(
+    (shipmentId: string, note: string) => {
+      dispatch(
+        updateShipmentStatus({
+          shipmentId,
+          status: 'Failed',
+          driverNote: note,
+        }),
+      );
+      setFailureShipmentId(null);
+    },
+    [dispatch],
+  );
 
   return (
     <AppShell title="Driver Route Workspace">
@@ -126,10 +161,10 @@ export function WorkspacePage() {
           justifyContent="space-between"
           alignItems={{ xs: 'flex-start', sm: 'flex-end' }}
           spacing={1.5}
-          sx={{ pb: 2.5, borderBottom: `1px solid ${PALETTE.hairline}` }}
+          sx={{ pb: 2.5, borderBottom: 1, borderColor: 'divider' }}
         >
           <Box>
-            <Typography variant="h5" component="h1" sx={{ color: PALETTE.inkPrimary }}>
+            <Typography variant="h5" component="h1">
               Active delivery route
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
@@ -138,7 +173,7 @@ export function WorkspacePage() {
           </Box>
           <Typography
             variant="caption"
-            sx={{ fontFamily: MONO_FONT, color: PALETTE.inkSecondary }}
+            sx={{ fontFamily: MONO_FONT, color: 'text.secondary' }}
           >
             {driverId}
           </Typography>
@@ -179,7 +214,7 @@ export function WorkspacePage() {
             alignItems="baseline"
             sx={{ mb: 2 }}
           >
-            <Typography variant="h6" component="h2" sx={{ color: PALETTE.inkPrimary }}>
+            <Typography variant="h6" component="h2">
               Route sequence
             </Typography>
             <Typography
@@ -187,7 +222,7 @@ export function WorkspacePage() {
               sx={{
                 fontFamily: MONO_FONT,
                 fontVariantNumeric: 'tabular-nums',
-                color: PALETTE.inkMuted,
+                color: 'text.disabled',
               }}
             >
               {shipments.length} {shipments.length === 1 ? 'stop' : 'stops'}
@@ -204,9 +239,9 @@ export function WorkspacePage() {
               }}
             >
               <RouteOutlinedIcon
-                sx={{ fontSize: 32, color: PALETTE.inkMuted, mb: 1 }}
+                sx={{ fontSize: 32, color: 'text.disabled', mb: 1 }}
               />
-              <Typography variant="subtitle1" sx={{ color: PALETTE.inkPrimary }} gutterBottom>
+              <Typography variant="subtitle1" sx={{ color: 'text.primary' }} gutterBottom>
                 No stops assigned yet
               </Typography>
               <Typography variant="body2" color="text.secondary">
@@ -220,7 +255,7 @@ export function WorkspacePage() {
               onDragEnd={handleDragEnd}
             >
               <SortableContext
-                items={shipments.map((s) => s.id)}
+                items={shipmentIds}
                 strategy={verticalListSortingStrategy}
               >
                 <Stack spacing={0}>
@@ -233,7 +268,7 @@ export function WorkspacePage() {
                       isNextStop={index === firstPendingIndex}
                       onMove={handleMove}
                       onDeliver={handleDeliver}
-                      onOpenFailureDialog={(target) => setFailureShipment(target)}
+                      onOpenFailureDialog={handleOpenFailureDialog}
                     />
                   ))}
                 </Stack>
@@ -245,8 +280,8 @@ export function WorkspacePage() {
 
       <FailureNoteDialog
         shipment={failureShipment}
-        open={Boolean(failureShipment)}
-        onClose={() => setFailureShipment(null)}
+        open={failureShipment !== null}
+        onClose={() => setFailureShipmentId(null)}
         onSubmit={handleFailureSubmit}
       />
     </AppShell>

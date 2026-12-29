@@ -14,6 +14,7 @@ import {
   type DummyUser,
 } from './shipmentsSlice';
 import {
+  selectAdminSummary,
   selectAllShipments,
   selectDriverKpis,
   selectDriverShipments,
@@ -271,18 +272,56 @@ describe('shipmentsSlice reducers & selectors', () => {
     });
   });
 
-  it('selects all, unassigned, and sorted unique cities and resets cleanly', () => {
+  it('selects all, unassigned, admin summary, and sorted unique cities and resets cleanly', () => {
     const store = createSeededStore();
     expect(selectAllShipments(store.getState())).toHaveLength(20);
     expect(selectUnassignedShipments(store.getState())).toHaveLength(17);
     expect(selectUniqueCities(store.getState())).toEqual(['Austin', 'Seattle']);
+
+    const summary = selectAdminSummary(store.getState(), DEFAULT_DRIVER_ID);
+    expect(summary.totalCount).toBe(20);
+    expect(summary.unassignedCount).toBe(17);
+    expect(summary.activeQueueCount).toBe(3);
+    expect(summary.totalCod).toBeGreaterThan(0);
 
     store.dispatch(resetShipments());
     expect(selectAllShipments(store.getState())).toHaveLength(0);
     expect(store.getState().shipments.seeded).toBe(false);
   });
 
-  it('seedShipmentsIfEmpty fetches when empty and skips fetch when already populated', async () => {
+  it('inserts assigned shipment at insertIndex, compacts routeOrder on unassign, and auto-assigns on non-unassigned status', () => {
+    const store = createSeededStore();
+
+    store.dispatch(
+      assignShipmentToDriver({
+        shipmentId: '4',
+        driverId: DEFAULT_DRIVER_ID,
+        insertIndex: 1,
+      }),
+    );
+
+    expect(
+      selectDriverShipments(store.getState(), DEFAULT_DRIVER_ID).map((s) => s.id),
+    ).toEqual(['1', '4', '2', '3']);
+
+    store.dispatch(unassignShipment('4'));
+    const afterUnassign = selectDriverShipments(store.getState(), DEFAULT_DRIVER_ID);
+    expect(afterUnassign.map((s) => s.routeOrder)).toEqual([0, 1, 2]);
+
+    store.dispatch(
+      updateShipmentStatus({
+        shipmentId: '5',
+        status: 'Failed',
+        driverNote: 'Recipient moved',
+      }),
+    );
+    expect(store.getState().shipments.entities['5'].assignedDriverId).toBe(
+      DEFAULT_DRIVER_ID,
+    );
+    expect(store.getState().shipments.entities['5'].routeOrder).toBe(3);
+  });
+
+  it('seedShipmentsIfEmpty fetches when empty and skips concurrent or repeat fetches', async () => {
     const users = makeDummyUsers(5);
     const carts = makeDummyCarts(4);
 
@@ -302,12 +341,14 @@ describe('shipmentsSlice reducers & selectors', () => {
 
     try {
       const store = createAppStore();
-      await store.dispatch(seedShipmentsIfEmpty());
+      await Promise.all([
+        store.dispatch(seedShipmentsIfEmpty()),
+        store.dispatch(seedShipmentsIfEmpty()),
+      ]);
       expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(selectAllShipments(store.getState())).toHaveLength(4);
       expect(store.getState().shipments.seeded).toBe(true);
 
-      // Dispatching again should skip fetch
       await store.dispatch(seedShipmentsIfEmpty());
       expect(fetchMock).toHaveBeenCalledTimes(2);
     } finally {

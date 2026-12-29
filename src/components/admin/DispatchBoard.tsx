@@ -1,17 +1,28 @@
-import { useState } from 'react';
+import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import {
   closestCenter,
   DndContext,
   DragOverlay,
   KeyboardSensor,
   PointerSensor,
+  pointerWithin,
+  rectIntersection,
   useDraggable,
   useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
@@ -27,67 +38,93 @@ import {
 import { DEFAULT_DRIVER_ID } from '../../config/firebase';
 import { useAppDispatch, useAppSelector } from '../../store';
 import {
-  selectAllShipments,
   selectDriverShipments,
+  selectShipmentById,
   selectUnassignedShipments,
 } from '../../store/selectors';
 import {
   assignShipmentToDriver,
+  reorderDriverRoute,
   unassignShipment,
 } from '../../store/shipmentsSlice';
-import { EASING_CURVE, MONO_FONT, PALETTE } from '../../theme';
+import { EASING_CURVE, MONO_FONT } from '../../theme';
 import type { Shipment } from '../../types/shipment';
-import {
-  formatCurrency,
-  getPriorityTone,
-  getStatusTone,
-} from '../../utils/shipmentStyles';
+import { formatCurrency } from '../../utils/shipmentStyles';
+import { PriorityChip, StatusChip } from '../ShipmentChips';
 
 const UNASSIGNED_CONTAINER_ID = 'unassigned-pool';
 const DRIVER_CONTAINER_ID = 'driver-queue';
 
+type ContainerId = typeof UNASSIGNED_CONTAINER_ID | typeof DRIVER_CONTAINER_ID;
+
+const boardCollisionDetection: CollisionDetection = (args) => {
+  const pointerCollisions = pointerWithin(args);
+  if (pointerCollisions.length > 0) {
+    const itemHit = pointerCollisions.find(
+      (hit) =>
+        hit.id !== UNASSIGNED_CONTAINER_ID && hit.id !== DRIVER_CONTAINER_ID,
+    );
+    if (itemHit) {
+      return [itemHit];
+    }
+    return pointerCollisions;
+  }
+
+  const rectCollisions = rectIntersection(args);
+  if (rectCollisions.length > 0) {
+    return rectCollisions;
+  }
+
+  return closestCenter(args);
+};
+
 interface DispatchCardContentProps {
   shipment: Shipment;
   variant: 'unassigned' | 'driver';
+  sequenceIndex?: number;
   isDragging?: boolean;
-  onQuickAction?: () => void;
+  onQuickAction?: (shipmentId: string) => void;
   dragHandleProps?: Record<string, unknown>;
 }
 
-function DispatchCardContent({
+const DispatchCardContent = memo(function DispatchCardContent({
   shipment,
   variant,
+  sequenceIndex,
   isDragging = false,
   onQuickAction,
   dragHandleProps,
 }: DispatchCardContentProps) {
   const fullAddress = `${shipment.streetAddress}, ${shipment.city}, ${shipment.state} ${shipment.postalCode}`;
-  const priorityTone = getPriorityTone(shipment.priority);
-  const statusTone = getStatusTone(shipment.status);
 
   return (
     <Card
       sx={{
         p: 1.5,
         borderRadius: '8px',
-        bgcolor: PALETTE.surface,
+        bgcolor: 'background.paper',
         opacity: isDragging ? 0.4 : 1,
-        borderColor: PALETTE.hairline,
+        borderColor: 'divider',
         transition: `border-color 150ms ${EASING_CURVE}, background-color 150ms ${EASING_CURVE}`,
         '&:hover': {
-          borderColor: PALETTE.hairlineStrong,
-          bgcolor: '#FCFBF9',
+          borderColor: 'border.strong',
+          bgcolor: 'surface.hover',
         },
       }}
     >
-      <Stack direction="row" spacing={1.25} alignItems="center">
+      <Stack
+        direction="row"
+        spacing={1.25}
+        alignItems="center"
+        sx={{ flexWrap: { xs: 'wrap', sm: 'nowrap' }, rowGap: 1 }}
+      >
         <Box
           aria-label={`Drag ${shipment.trackingId}`}
           {...dragHandleProps}
           sx={{
             display: 'flex',
             alignItems: 'center',
-            color: PALETTE.inkMuted,
+            color: 'text.disabled',
             cursor: 'grab',
             flexShrink: 0,
             '&:active': { cursor: 'grabbing' },
@@ -96,6 +133,21 @@ function DispatchCardContent({
           <DragIndicatorIcon sx={{ fontSize: 18 }} />
         </Box>
 
+        {variant === 'driver' && sequenceIndex !== undefined && (
+          <Typography
+            variant="caption"
+            sx={{
+              fontFamily: MONO_FONT,
+              fontVariantNumeric: 'tabular-nums',
+              color: 'text.secondary',
+              minWidth: 20,
+              flexShrink: 0,
+            }}
+          >
+            {String(sequenceIndex + 1).padStart(2, '0')}
+          </Typography>
+        )}
+
         <Box sx={{ flexGrow: 1, minWidth: 0 }}>
           <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.25 }}>
             <Typography
@@ -103,13 +155,13 @@ function DispatchCardContent({
               sx={{
                 fontWeight: 500,
                 fontFamily: MONO_FONT,
-                color: PALETTE.accent,
+                color: 'primary.main',
                 flexShrink: 0,
               }}
             >
               {shipment.trackingId}
             </Typography>
-            <Typography variant="body2" noWrap sx={{ fontWeight: 500, color: PALETTE.inkPrimary }}>
+            <Typography variant="body2" noWrap sx={{ fontWeight: 500 }}>
               {shipment.recipientName}
             </Typography>
           </Stack>
@@ -121,78 +173,22 @@ function DispatchCardContent({
           </Tooltip>
         </Box>
 
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
+        <Stack direction="row" spacing={0.75} alignItems="center" sx={{ flexShrink: 0 }}>
           <Typography
             variant="caption"
             sx={{
               fontFamily: MONO_FONT,
               fontVariantNumeric: 'tabular-nums',
-              color: PALETTE.inkSecondary,
+              color: 'text.secondary',
               display: { xs: 'none', sm: 'block' },
             }}
           >
             {formatCurrency(shipment.codTotal)}
           </Typography>
 
-          <Box
-            sx={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 0.5,
-              px: 0.875,
-              py: 0.25,
-              borderRadius: '4px',
-              bgcolor: priorityTone.bg,
-              border: `1px solid ${priorityTone.border}`,
-            }}
-          >
-            <Box
-              aria-hidden="true"
-              sx={{
-                width: 5,
-                height: 5,
-                borderRadius: '50%',
-                bgcolor: priorityTone.dot,
-              }}
-            />
-            <Typography
-              variant="caption"
-              sx={{ fontSize: '0.7rem', color: priorityTone.text, fontWeight: 500 }}
-            >
-              {shipment.priority}
-            </Typography>
-          </Box>
+          <PriorityChip priority={shipment.priority} />
 
-          {variant === 'driver' && (
-            <Box
-              sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 0.5,
-                px: 0.875,
-                py: 0.25,
-                borderRadius: '4px',
-                bgcolor: statusTone.bg,
-                border: `1px solid ${statusTone.border}`,
-              }}
-            >
-              <Box
-                aria-hidden="true"
-                sx={{
-                  width: 5,
-                  height: 5,
-                  borderRadius: '50%',
-                  bgcolor: statusTone.dot,
-                }}
-              />
-              <Typography
-                variant="caption"
-                sx={{ fontSize: '0.7rem', color: statusTone.text, fontWeight: 500 }}
-              >
-                {shipment.status}
-              </Typography>
-            </Box>
-          )}
+          {variant === 'driver' && <StatusChip status={shipment.status} />}
 
           {onQuickAction && (
             <Tooltip
@@ -209,16 +205,17 @@ function DispatchCardContent({
                     ? `Assign ${shipment.trackingId} to driver`
                     : `Unassign ${shipment.trackingId}`
                 }
-                onClick={onQuickAction}
+                onClick={() => onQuickAction(shipment.id)}
                 sx={{
                   width: 28,
                   height: 28,
                   borderRadius: '6px',
-                  color: variant === 'unassigned' ? PALETTE.inkPrimary : PALETTE.inkSecondary,
-                  border: `1px solid ${PALETTE.hairline}`,
+                  color: variant === 'unassigned' ? 'text.primary' : 'text.secondary',
+                  border: 1,
+                  borderColor: 'divider',
                   '&:hover': {
-                    bgcolor: PALETTE.raised,
-                    borderColor: PALETTE.hairlineStrong,
+                    bgcolor: 'surface.raised',
+                    borderColor: 'border.strong',
                   },
                 }}
               >
@@ -234,60 +231,104 @@ function DispatchCardContent({
       </Stack>
     </Card>
   );
-}
+});
 
-interface DraggableDispatchCardProps {
+interface UnassignedCardProps {
   shipment: Shipment;
-  variant: 'unassigned' | 'driver';
-  onQuickAction: () => void;
+  onAssign: (shipmentId: string) => void;
 }
 
-function DraggableDispatchCard({
+const DraggableUnassignedCard = memo(function DraggableUnassignedCard({
   shipment,
-  variant,
-  onQuickAction,
-}: DraggableDispatchCardProps) {
+  onAssign,
+}: UnassignedCardProps) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: shipment.id,
-    data: {
-      source: variant === 'unassigned' ? UNASSIGNED_CONTAINER_ID : DRIVER_CONTAINER_ID,
-    },
+    data: { container: UNASSIGNED_CONTAINER_ID as ContainerId },
   });
 
   return (
     <Box ref={setNodeRef}>
       <DispatchCardContent
         shipment={shipment}
-        variant={variant}
+        variant="unassigned"
         isDragging={isDragging}
-        onQuickAction={onQuickAction}
+        onQuickAction={onAssign}
         dragHandleProps={{ ...attributes, ...listeners }}
       />
     </Box>
   );
+});
+
+interface DriverCardProps {
+  shipment: Shipment;
+  index: number;
+  onUnassign: (shipmentId: string) => void;
 }
 
+const SortableDriverCard = memo(function SortableDriverCard({
+  shipment,
+  index,
+  onUnassign,
+}: DriverCardProps) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: shipment.id,
+    data: { container: DRIVER_CONTAINER_ID as ContainerId },
+  });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+
+  return (
+    <Box ref={setNodeRef} style={style}>
+      <DispatchCardContent
+        shipment={shipment}
+        variant="driver"
+        sequenceIndex={index}
+        isDragging={isDragging}
+        onQuickAction={onUnassign}
+        dragHandleProps={{ ...attributes, ...listeners }}
+      />
+    </Box>
+  );
+});
+
 interface DroppableColumnProps {
-  id: string;
+  id: ContainerId;
   testId: string;
   title: string;
+  subtitle?: string;
   count: number;
   dotColor: string;
   emptyText: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
 function DroppableColumn({
   id,
   testId,
   title,
+  subtitle,
   count,
   dotColor,
   emptyText,
   children,
 }: DroppableColumnProps) {
-  const { setNodeRef, isOver, active } = useDroppable({ id });
-  const isValidDropTarget = isOver && active?.data.current?.source !== id;
+  const { setNodeRef, isOver, active } = useDroppable({
+    id,
+    data: { container: id },
+  });
+  const isCrossContainerOver =
+    isOver && active?.data.current?.container !== id;
 
   return (
     <Paper
@@ -298,10 +339,11 @@ function DroppableColumn({
         borderRadius: '12px',
         display: 'flex',
         flexDirection: 'column',
-        bgcolor: isValidDropTarget ? PALETTE.accentSoft : PALETTE.surface,
-        border: isValidDropTarget
-          ? `1.5px dashed ${PALETTE.accent}`
-          : `1px solid ${PALETTE.hairline}`,
+        bgcolor: isCrossContainerOver
+          ? 'rgba(194, 65, 12, 0.06)'
+          : 'background.paper',
+        border: isCrossContainerOver ? '1.5px dashed' : '1px solid',
+        borderColor: isCrossContainerOver ? 'primary.main' : 'divider',
         transition: `background-color 150ms ${EASING_CURVE}, border-color 150ms ${EASING_CURVE}`,
       }}
     >
@@ -310,23 +352,30 @@ function DroppableColumn({
         alignItems="center"
         justifyContent="space-between"
         spacing={1}
-        sx={{ mb: 1.5, pb: 1.25, borderBottom: `1px solid ${PALETTE.hairline}` }}
+        sx={{ mb: 1.5, pb: 1.25, borderBottom: 1, borderColor: 'divider' }}
       >
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
-          <Box
-            aria-hidden="true"
-            sx={{
-              width: 8,
-              height: 8,
-              borderRadius: '50%',
-              bgcolor: dotColor,
-              flexShrink: 0,
-            }}
-          />
-          <Typography variant="subtitle1" noWrap sx={{ color: PALETTE.inkPrimary }}>
-            {title}
-          </Typography>
-        </Stack>
+        <Box sx={{ minWidth: 0 }}>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Box
+              aria-hidden="true"
+              sx={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                bgcolor: dotColor,
+                flexShrink: 0,
+              }}
+            />
+            <Typography variant="subtitle1" noWrap>
+              {title}
+            </Typography>
+          </Stack>
+          {subtitle && (
+            <Typography variant="caption" color="text.secondary" sx={{ pl: 2 }}>
+              {subtitle}
+            </Typography>
+          )}
+        </Box>
 
         <Typography
           variant="caption"
@@ -334,11 +383,12 @@ function DroppableColumn({
             fontFamily: MONO_FONT,
             fontVariantNumeric: 'tabular-nums',
             fontWeight: 500,
-            color: PALETTE.inkSecondary,
+            color: 'text.secondary',
             px: 1,
             py: 0.25,
             borderRadius: '4px',
-            bgcolor: PALETTE.raised,
+            bgcolor: 'surface.raised',
+            flexShrink: 0,
           }}
         >
           {count}
@@ -361,7 +411,8 @@ function DroppableColumn({
               alignItems: 'center',
               justifyContent: 'center',
               borderRadius: '8px',
-              border: `1px dashed ${PALETTE.hairlineStrong}`,
+              border: '1px dashed',
+              borderColor: 'border.strong',
               color: 'text.secondary',
               px: 2,
               textAlign: 'center',
@@ -379,24 +430,44 @@ function DroppableColumn({
 
 export function DispatchBoard() {
   const dispatch = useAppDispatch();
-  const allShipments = useAppSelector(selectAllShipments);
   const unassignedShipments = useAppSelector(selectUnassignedShipments);
   const driverShipments = useAppSelector((state) =>
     selectDriverShipments(state, DEFAULT_DRIVER_ID),
   );
   const [activeId, setActiveId] = useState<string | null>(null);
+  const activeShipment = useAppSelector((state) =>
+    selectShipmentById(state, activeId),
+  );
+
+  const driverIds = useMemo(
+    () => driverShipments.map((shipment) => shipment.id),
+    [driverShipments],
+  );
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: { distance: 6 },
     }),
-    useSensor(KeyboardSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
   );
 
-  const activeShipment =
-    activeId !== null
-      ? allShipments.find((item) => item.id === activeId) ?? null
-      : null;
+  const handleAssign = useCallback(
+    (shipmentId: string) => {
+      dispatch(
+        assignShipmentToDriver({ shipmentId, driverId: DEFAULT_DRIVER_ID }),
+      );
+    },
+    [dispatch],
+  );
+
+  const handleUnassign = useCallback(
+    (shipmentId: string) => {
+      dispatch(unassignShipment(shipmentId));
+    },
+    [dispatch],
+  );
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveId(String(event.active.id));
@@ -411,21 +482,62 @@ export function DispatchBoard() {
     }
 
     const shipmentId = String(active.id);
-    const sourceContainer = active.data.current?.source as string | undefined;
-    const targetContainer = String(over.id);
+    const overId = String(over.id);
+    const sourceContainer = active.data.current?.container as
+      | ContainerId
+      | undefined;
+    const targetContainer: ContainerId | undefined =
+      overId === UNASSIGNED_CONTAINER_ID || overId === DRIVER_CONTAINER_ID
+        ? overId
+        : (over.data.current?.container as ContainerId | undefined);
+
+    if (!sourceContainer || !targetContainer) {
+      return;
+    }
 
     if (
       sourceContainer === UNASSIGNED_CONTAINER_ID &&
       targetContainer === DRIVER_CONTAINER_ID
     ) {
+      const targetIndex =
+        overId === DRIVER_CONTAINER_ID ? undefined : driverIds.indexOf(overId);
       dispatch(
-        assignShipmentToDriver({ shipmentId, driverId: DEFAULT_DRIVER_ID }),
+        assignShipmentToDriver({
+          shipmentId,
+          driverId: DEFAULT_DRIVER_ID,
+          insertIndex:
+            targetIndex !== undefined && targetIndex >= 0
+              ? targetIndex
+              : undefined,
+        }),
       );
-    } else if (
+      return;
+    }
+
+    if (
       sourceContainer === DRIVER_CONTAINER_ID &&
       targetContainer === UNASSIGNED_CONTAINER_ID
     ) {
       dispatch(unassignShipment(shipmentId));
+      return;
+    }
+
+    if (
+      sourceContainer === DRIVER_CONTAINER_ID &&
+      targetContainer === DRIVER_CONTAINER_ID &&
+      shipmentId !== overId &&
+      overId !== DRIVER_CONTAINER_ID
+    ) {
+      const oldIndex = driverIds.indexOf(shipmentId);
+      const newIndex = driverIds.indexOf(overId);
+      if (oldIndex !== -1 && newIndex !== -1) {
+        dispatch(
+          reorderDriverRoute({
+            driverId: DEFAULT_DRIVER_ID,
+            orderedIds: arrayMove(driverIds, oldIndex, newIndex),
+          }),
+        );
+      }
     }
   };
 
@@ -436,7 +548,7 @@ export function DispatchBoard() {
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCenter}
+      collisionDetection={boardCollisionDetection}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragCancel={handleDragCancel}
@@ -452,23 +564,16 @@ export function DispatchBoard() {
           id={UNASSIGNED_CONTAINER_ID}
           testId="unassigned-pool-column"
           title="Unassigned Shipments Pool"
+          subtitle="Drag into the driver queue to assign"
           count={unassignedShipments.length}
-          dotColor={PALETTE.inkMuted}
+          dotColor="text.disabled"
           emptyText="All shipments are currently assigned"
         >
           {unassignedShipments.map((shipment) => (
-            <DraggableDispatchCard
+            <DraggableUnassignedCard
               key={shipment.id}
               shipment={shipment}
-              variant="unassigned"
-              onQuickAction={() =>
-                dispatch(
-                  assignShipmentToDriver({
-                    shipmentId: shipment.id,
-                    driverId: DEFAULT_DRIVER_ID,
-                  }),
-                )
-              }
+              onAssign={handleAssign}
             />
           ))}
         </DroppableColumn>
@@ -477,18 +582,24 @@ export function DispatchBoard() {
           id={DRIVER_CONTAINER_ID}
           testId="driver-queue-column"
           title={`Active Driver Queue (${DEFAULT_DRIVER_ID})`}
+          subtitle="Drag vertically to reorder route or drop left to unassign"
           count={driverShipments.length}
-          dotColor={PALETTE.accent}
+          dotColor="primary.main"
           emptyText="Drag shipments here or click assign to build the driver route"
         >
-          {driverShipments.map((shipment) => (
-            <DraggableDispatchCard
-              key={shipment.id}
-              shipment={shipment}
-              variant="driver"
-              onQuickAction={() => dispatch(unassignShipment(shipment.id))}
-            />
-          ))}
+          <SortableContext
+            items={driverIds}
+            strategy={verticalListSortingStrategy}
+          >
+            {driverShipments.map((shipment, index) => (
+              <SortableDriverCard
+                key={shipment.id}
+                shipment={shipment}
+                index={index}
+                onUnassign={handleUnassign}
+              />
+            ))}
+          </SortableContext>
         </DroppableColumn>
       </Box>
 

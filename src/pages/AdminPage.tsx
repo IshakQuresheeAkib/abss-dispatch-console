@@ -4,25 +4,18 @@ import { DispatchBoard } from '../components/admin/DispatchBoard';
 import { MasterShipmentTable } from '../components/admin/MasterShipmentTable';
 import { DEFAULT_DRIVER_ID } from '../config/firebase';
 import { useAppDispatch, useAppSelector } from '../store';
-import {
-  selectAllShipments,
-  selectDriverShipments,
-  selectUnassignedShipments,
-} from '../store/selectors';
+import { selectAdminSummary } from '../store/selectors';
 import { seedShipmentsIfEmpty } from '../store/shipmentsSlice';
-import { MONO_FONT, PALETTE } from '../theme';
+import { MONO_FONT } from '../theme';
 import { formatCurrency } from '../utils/shipmentStyles';
 
 export function AdminPage() {
   const dispatch = useAppDispatch();
   const loading = useAppSelector((state) => state.shipments.loading);
   const error = useAppSelector((state) => state.shipments.error);
-  const allShipments = useAppSelector(selectAllShipments);
-  const unassignedCount = useAppSelector(selectUnassignedShipments).length;
-  const activeQueueCount = useAppSelector((state) =>
-    selectDriverShipments(state, DEFAULT_DRIVER_ID),
-  ).length;
-  const totalCod = allShipments.reduce((sum, item) => sum + item.codTotal, 0);
+  const summary = useAppSelector((state) =>
+    selectAdminSummary(state, DEFAULT_DRIVER_ID),
+  );
 
   return (
     <AppShell title="DispatchFlow Console">
@@ -34,15 +27,16 @@ export function AdminPage() {
           spacing={2}
           sx={{
             pb: 2.5,
-            borderBottom: `1px solid ${PALETTE.hairline}`,
+            borderBottom: 1,
+            borderColor: 'divider',
           }}
         >
           <Box>
-            <Typography variant="h5" component="h1" sx={{ color: PALETTE.inkPrimary }}>
+            <Typography variant="h5" component="h1">
               Dispatch board
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-              Assign incoming parcels to {DEFAULT_DRIVER_ID} and manage shipment priorities
+              Assign incoming parcels to {DEFAULT_DRIVER_ID}, sequence the active queue, and manage priorities
             </Typography>
           </Box>
 
@@ -54,7 +48,7 @@ export function AdminPage() {
                 sx={{
                   width: '1px',
                   height: 24,
-                  bgcolor: PALETTE.hairline,
+                  bgcolor: 'divider',
                   alignSelf: 'center',
                 }}
               />
@@ -68,7 +62,7 @@ export function AdminPage() {
                 variant="subtitle1"
                 sx={{ fontFamily: MONO_FONT, fontVariantNumeric: 'tabular-nums' }}
               >
-                {unassignedCount}
+                {summary.unassignedCount}
               </Typography>
             </Box>
             <Box>
@@ -79,7 +73,7 @@ export function AdminPage() {
                 variant="subtitle1"
                 sx={{ fontFamily: MONO_FONT, fontVariantNumeric: 'tabular-nums' }}
               >
-                {activeQueueCount}
+                {summary.activeQueueCount}
               </Typography>
             </Box>
             <Box>
@@ -91,16 +85,16 @@ export function AdminPage() {
                 sx={{
                   fontFamily: MONO_FONT,
                   fontVariantNumeric: 'tabular-nums',
-                  color: PALETTE.accent,
+                  color: 'primary.main',
                 }}
               >
-                {formatCurrency(totalCod)}
+                {formatCurrency(summary.totalCod)}
               </Typography>
             </Box>
           </Stack>
         </Stack>
 
-        {loading && allShipments.length === 0 && (
+        {loading && summary.totalCount === 0 && (
           <Box>
             <LinearProgress aria-label="Loading shipments" />
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
@@ -137,14 +131,14 @@ export function AdminPage() {
             alignItems="baseline"
             sx={{ mb: 2 }}
           >
-            <Typography variant="h6" component="h2" sx={{ color: PALETTE.inkPrimary }}>
+            <Typography variant="h6" component="h2">
               Master shipment table
             </Typography>
             <Typography
               variant="caption"
-              sx={{ fontFamily: MONO_FONT, color: PALETTE.inkMuted }}
+              sx={{ fontFamily: MONO_FONT, color: 'text.disabled' }}
             >
-              {allShipments.length} records
+              {summary.totalCount} records
             </Typography>
           </Stack>
           <MasterShipmentTable />

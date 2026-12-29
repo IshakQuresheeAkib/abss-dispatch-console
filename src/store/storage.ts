@@ -107,7 +107,7 @@ export function savePersistedShipments(state: PersistedShipmentsState): void {
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // Ignore storage quota or private-mode errors
+    return;
   }
 }
 
@@ -118,6 +118,6 @@ export function clearPersistedShipments(): void {
     }
     localStorage.removeItem(STORAGE_KEY);
   } catch {
-    // Ignore storage errors
+    return;
   }
 }

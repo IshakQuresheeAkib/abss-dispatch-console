@@ -1,10 +1,15 @@
-import { useMemo, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
+import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
+import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import SearchIcon from '@mui/icons-material/Search';
 import {
+  Alert,
   Box,
   Button,
+  Collapse,
   FormControl,
+  IconButton,
   InputAdornment,
   InputLabel,
   MenuItem,
@@ -23,13 +28,17 @@ import {
 } from '@mui/material';
 import { DEFAULT_DRIVER_ID } from '../../config/firebase';
 import { useAppDispatch, useAppSelector } from '../../store';
-import { selectAllShipments, selectUniqueCities } from '../../store/selectors';
+import {
+  selectAllShipments,
+  selectShipmentById,
+  selectUniqueCities,
+} from '../../store/selectors';
 import {
   assignShipmentToDriver,
   updateShipmentPriority,
   updateShipmentStatus,
 } from '../../store/shipmentsSlice';
-import { MONO_FONT, PALETTE } from '../../theme';
+import { MONO_FONT } from '../../theme';
 import type {
   Shipment,
   ShipmentPriority,
@@ -40,6 +49,7 @@ import {
   getPriorityTone,
   getStatusTone,
 } from '../../utils/shipmentStyles';
+import { FailureNoteDialog } from '../driver/FailureNoteDialog';
 import { ManifestDialog } from './ManifestDialog';
 
 const STATUS_OPTIONS: readonly ShipmentStatus[] = [
@@ -58,36 +68,37 @@ const PRIORITY_OPTIONS: readonly ShipmentPriority[] = [
 const STICKY_LEFT_HEADER_SX = {
   position: 'sticky' as const,
   left: 0,
-  zIndex: 4,
-  bgcolor: PALETTE.raised,
+  zIndex: 5,
+  bgcolor: 'surface.raised',
   boxShadow: '2px 0 8px -4px rgba(24, 23, 21, 0.14)',
   whiteSpace: 'nowrap' as const,
   fontWeight: 500,
-  color: PALETTE.inkSecondary,
+  color: 'text.secondary',
   fontSize: '0.8125rem',
-  minWidth: 116,
+  minWidth: 142,
 };
 
 const STICKY_LEFT_BODY_SX = {
   position: 'sticky' as const,
   left: 0,
-  zIndex: 3,
-  bgcolor: PALETTE.surface,
+  zIndex: 2,
+  bgcolor: 'background.paper',
   boxShadow: '2px 0 8px -4px rgba(24, 23, 21, 0.14)',
   whiteSpace: 'nowrap' as const,
-  minWidth: 116,
+  minWidth: 142,
+  py: 1.25,
   backgroundClip: 'padding-box',
 };
 
 const STICKY_RIGHT_HEADER_SX = {
   position: 'sticky' as const,
   right: 0,
-  zIndex: 4,
-  bgcolor: PALETTE.raised,
+  zIndex: 5,
+  bgcolor: 'surface.raised',
   boxShadow: '-2px 0 8px -4px rgba(24, 23, 21, 0.14)',
   whiteSpace: 'nowrap' as const,
   fontWeight: 500,
-  color: PALETTE.inkSecondary,
+  color: 'text.secondary',
   fontSize: '0.8125rem',
   minWidth: 112,
 };
@@ -95,18 +106,20 @@ const STICKY_RIGHT_HEADER_SX = {
 const STICKY_RIGHT_BODY_SX = {
   position: 'sticky' as const,
   right: 0,
-  zIndex: 3,
-  bgcolor: PALETTE.surface,
+  zIndex: 2,
+  bgcolor: 'background.paper',
   boxShadow: '-2px 0 8px -4px rgba(24, 23, 21, 0.14)',
   whiteSpace: 'nowrap' as const,
   minWidth: 112,
+  py: 1.25,
   backgroundClip: 'padding-box',
 };
 
 const HEADER_CELL_SX = {
-  bgcolor: PALETTE.raised,
+  zIndex: 3,
+  bgcolor: 'surface.raised',
   fontWeight: 500,
-  color: PALETTE.inkSecondary,
+  color: 'text.secondary',
   fontSize: '0.8125rem',
   whiteSpace: 'nowrap' as const,
 };
@@ -123,16 +136,388 @@ function buildManifestSummary(shipment: Shipment): string {
   return `${label}: ${titles}`;
 }
 
+interface ShipmentTableRowProps {
+  shipment: Shipment;
+  expanded: boolean;
+  onToggleExpand: (shipmentId: string) => void;
+  onPriorityChange: (shipmentId: string, priority: ShipmentPriority) => void;
+  onStatusChange: (shipment: Shipment, status: ShipmentStatus) => void;
+  onViewCart: (shipmentId: string) => void;
+}
+
+const ShipmentTableRow = memo(function ShipmentTableRow({
+  shipment,
+  expanded,
+  onToggleExpand,
+  onPriorityChange,
+  onStatusChange,
+  onViewCart,
+}: ShipmentTableRowProps) {
+  const recipientSummary = shipment.companyName
+    ? `${shipment.recipientName} — ${shipment.companyName}`
+    : shipment.recipientName;
+  const fullAddress = `${shipment.streetAddress}, ${shipment.city}, ${shipment.state} ${shipment.postalCode}`;
+  const manifestSummary = buildManifestSummary(shipment);
+  const priorityTone = getPriorityTone(shipment.priority);
+  const statusTone = getStatusTone(shipment.status);
+  const hasFailureNote =
+    shipment.status === 'Failed' && shipment.driverNote.trim().length > 0;
+
+  const manifestTooltip = (
+    <Box>
+      {shipment.items.map((item) => (
+        <Typography
+          key={item.id}
+          variant="caption"
+          display="block"
+          sx={{ color: 'inherit' }}
+        >
+          {item.title} × {item.quantity}
+        </Typography>
+      ))}
+    </Box>
+  );
+
+  const statusSelect = (
+    <Select
+      size="small"
+      value={shipment.status}
+      SelectDisplayProps={{
+        'aria-label': `Status for ${shipment.trackingId}`,
+      }}
+      renderValue={(selected) =>
+        selected === 'Failed' && hasFailureNote
+          ? `Failed (${shipment.driverNote})`
+          : selected
+      }
+      onChange={(event) =>
+        onStatusChange(shipment, event.target.value as ShipmentStatus)
+      }
+      sx={{
+        minWidth: 156,
+        maxWidth: 210,
+        bgcolor: statusTone.bg,
+        '& .MuiOutlinedInput-notchedOutline': {
+          borderColor: statusTone.border,
+        },
+        '& .MuiSelect-select': {
+          py: 0.5,
+          fontSize: '0.8125rem',
+          color: statusTone.text,
+          fontWeight: 500,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        },
+      }}
+    >
+      {STATUS_OPTIONS.map((option) => (
+        <MenuItem key={option} value={option}>
+          {option}
+        </MenuItem>
+      ))}
+    </Select>
+  );
+
+  return (
+    <>
+      <TableRow
+        hover
+        sx={{
+          '&:hover': {
+            bgcolor: 'surface.hover',
+          },
+          '&:hover th[data-sticky="true"], &:hover td[data-sticky="true"]': {
+            bgcolor: 'surface.hover',
+          },
+        }}
+      >
+        <TableCell component="th" scope="row" data-sticky="true" sx={STICKY_LEFT_BODY_SX}>
+          <Stack direction="row" spacing={0.5} alignItems="center">
+            <IconButton
+              size="small"
+              aria-label={`Expand manifest for ${shipment.trackingId}`}
+              aria-expanded={expanded}
+              onClick={() => onToggleExpand(shipment.id)}
+              sx={{ p: 0.25, color: 'text.secondary' }}
+            >
+              {expanded ? (
+                <KeyboardArrowUpIcon sx={{ fontSize: 18 }} />
+              ) : (
+                <KeyboardArrowDownIcon sx={{ fontSize: 18 }} />
+              )}
+            </IconButton>
+            <Typography
+              variant="body2"
+              noWrap
+              sx={{
+                fontFamily: MONO_FONT,
+                fontWeight: 500,
+                fontSize: '0.8125rem',
+                color: 'primary.main',
+              }}
+            >
+              {shipment.trackingId}
+            </Typography>
+          </Stack>
+        </TableCell>
+
+        <TableCell sx={{ ...BODY_CELL_SX, maxWidth: 216 }}>
+          <Tooltip title={recipientSummary} arrow placement="top-start">
+            <Typography variant="body2" noWrap sx={{ maxWidth: 196 }}>
+              {recipientSummary}
+            </Typography>
+          </Tooltip>
+        </TableCell>
+
+        <TableCell sx={BODY_CELL_SX}>
+          <Typography
+            variant="caption"
+            noWrap
+            sx={{ fontFamily: MONO_FONT, color: 'text.secondary' }}
+          >
+            {shipment.phone}
+          </Typography>
+        </TableCell>
+
+        <TableCell sx={{ ...BODY_CELL_SX, maxWidth: 204 }}>
+          <Tooltip title={fullAddress} arrow placement="top-start">
+            <Typography variant="body2" noWrap sx={{ maxWidth: 184 }}>
+              {shipment.streetAddress}
+            </Typography>
+          </Tooltip>
+        </TableCell>
+
+        <TableCell sx={BODY_CELL_SX}>
+          <Typography variant="body2" noWrap>
+            {shipment.city}{' '}
+            <Box
+              component="span"
+              sx={{ fontFamily: MONO_FONT, fontSize: '0.78rem', color: 'text.disabled' }}
+            >
+              / {shipment.postalCode}
+            </Box>
+          </Typography>
+        </TableCell>
+
+        <TableCell sx={{ ...BODY_CELL_SX, maxWidth: 224 }}>
+          <Tooltip title={manifestTooltip} arrow placement="top-start">
+            <Typography variant="body2" noWrap sx={{ maxWidth: 204, color: 'text.secondary' }}>
+              {manifestSummary}
+            </Typography>
+          </Tooltip>
+        </TableCell>
+
+        <TableCell align="right" sx={BODY_CELL_SX}>
+          <Typography
+            variant="body2"
+            noWrap
+            sx={{
+              fontFamily: MONO_FONT,
+              fontWeight: 500,
+              fontSize: '0.8125rem',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {formatCurrency(shipment.codTotal)}
+          </Typography>
+        </TableCell>
+
+        <TableCell sx={BODY_CELL_SX}>
+          <Select
+            size="small"
+            value={shipment.priority}
+            SelectDisplayProps={{
+              'aria-label': `Priority for ${shipment.trackingId}`,
+            }}
+            onChange={(event) =>
+              onPriorityChange(
+                shipment.id,
+                event.target.value as ShipmentPriority,
+              )
+            }
+            sx={{
+              minWidth: 112,
+              bgcolor: priorityTone.bg,
+              '& .MuiOutlinedInput-notchedOutline': {
+                borderColor: priorityTone.border,
+              },
+              '& .MuiSelect-select': {
+                py: 0.5,
+                fontSize: '0.8125rem',
+                color: priorityTone.text,
+                fontWeight: 500,
+              },
+            }}
+          >
+            {PRIORITY_OPTIONS.map((option) => (
+              <MenuItem key={option} value={option}>
+                {option}
+              </MenuItem>
+            ))}
+          </Select>
+        </TableCell>
+
+        <TableCell sx={BODY_CELL_SX}>
+          {hasFailureNote ? (
+            <Tooltip title={`Failure note: ${shipment.driverNote}`} arrow placement="top">
+              <Box component="span" sx={{ display: 'inline-block' }}>
+                {statusSelect}
+              </Box>
+            </Tooltip>
+          ) : (
+            statusSelect
+          )}
+        </TableCell>
+
+        <TableCell
+          align="right"
+          data-sticky="true"
+          sx={STICKY_RIGHT_BODY_SX}
+        >
+          <Button
+            size="small"
+            variant="outlined"
+            color="secondary"
+            onClick={() => onViewCart(shipment.id)}
+            sx={{
+              whiteSpace: 'nowrap',
+              height: 30,
+              px: 1.5,
+              fontSize: '0.78rem',
+              color: 'text.primary',
+            }}
+          >
+            View Cart
+          </Button>
+        </TableCell>
+      </TableRow>
+
+      <TableRow>
+        <TableCell
+          colSpan={10}
+          sx={{
+            p: 0,
+            borderBottom: expanded ? 1 : 0,
+            borderColor: 'divider',
+            bgcolor: 'background.default',
+          }}
+        >
+          <Collapse in={expanded} unmountOnExit>
+            <Box
+              sx={{
+                position: 'sticky',
+                left: 0,
+                maxWidth: 'min(780px, calc(100vw - 64px))',
+                p: 2,
+              }}
+            >
+              <Stack spacing={1.5}>
+                <Stack
+                  direction={{ xs: 'column', sm: 'row' }}
+                  justifyContent="space-between"
+                  spacing={1}
+                >
+                  <Typography variant="subtitle2">
+                    Parcel manifest — {shipment.trackingId} ({shipment.items.length}{' '}
+                    {shipment.items.length === 1 ? 'item' : 'items'})
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {fullAddress}
+                  </Typography>
+                </Stack>
+
+                {hasFailureNote && (
+                  <Alert severity="error" variant="outlined" sx={{ py: 0.25 }}>
+                    Failure note: {shipment.driverNote}
+                  </Alert>
+                )}
+
+                <TableContainer
+                  sx={{
+                    overflowX: 'auto',
+                    bgcolor: 'background.paper',
+                    border: 1,
+                    borderColor: 'divider',
+                    borderRadius: '8px',
+                  }}
+                >
+                  <Table
+                    size="small"
+                    aria-label={`Nested manifest for ${shipment.trackingId}`}
+                  >
+                    <TableHead>
+                      <TableRow sx={{ bgcolor: 'surface.raised' }}>
+                        <TableCell sx={{ fontWeight: 500, color: 'text.secondary' }}>
+                          Product Title
+                        </TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 500, color: 'text.secondary' }}>
+                          Qty
+                        </TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 500, color: 'text.secondary' }}>
+                          Unit Price
+                        </TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 500, color: 'text.secondary' }}>
+                          Subtotal
+                        </TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {shipment.items.map((item) => (
+                        <TableRow key={item.id}>
+                          <TableCell>{item.title}</TableCell>
+                          <TableCell
+                            align="right"
+                            sx={{ fontFamily: MONO_FONT, fontVariantNumeric: 'tabular-nums' }}
+                          >
+                            {item.quantity}
+                          </TableCell>
+                          <TableCell
+                            align="right"
+                            sx={{ fontFamily: MONO_FONT, fontVariantNumeric: 'tabular-nums' }}
+                          >
+                            {formatCurrency(item.price)}
+                          </TableCell>
+                          <TableCell
+                            align="right"
+                            sx={{ fontFamily: MONO_FONT, fontVariantNumeric: 'tabular-nums' }}
+                          >
+                            {formatCurrency(item.subtotal)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </Stack>
+            </Box>
+          </Collapse>
+        </TableCell>
+      </TableRow>
+    </>
+  );
+});
+
 export function MasterShipmentTable() {
   const dispatch = useAppDispatch();
   const allShipments = useAppSelector(selectAllShipments);
   const cities = useAppSelector(selectUniqueCities);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredQuery = useDeferredValue(searchQuery);
   const [statusFilter, setStatusFilter] = useState<'All' | ShipmentStatus>('All');
   const [priorityFilter, setPriorityFilter] = useState<'All' | ShipmentPriority>('All');
   const [cityFilter, setCityFilter] = useState<string>('All');
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [selectedShipmentId, setSelectedShipmentId] = useState<string | null>(null);
+  const [failureShipmentId, setFailureShipmentId] = useState<string | null>(null);
+
+  const selectedShipment = useAppSelector((state) =>
+    selectShipmentById(state, selectedShipmentId),
+  );
+  const failureShipment = useAppSelector((state) =>
+    selectShipmentById(state, failureShipmentId),
+  );
 
   const hasActiveFilters =
     searchQuery.trim().length > 0 ||
@@ -141,7 +526,7 @@ export function MasterShipmentTable() {
     cityFilter !== 'All';
 
   const filteredShipments = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
+    const query = deferredQuery.trim().toLowerCase();
     return allShipments.filter((shipment) => {
       if (query) {
         const matchesTracking = shipment.trackingId.toLowerCase().includes(query);
@@ -161,12 +546,7 @@ export function MasterShipmentTable() {
       }
       return true;
     });
-  }, [allShipments, searchQuery, statusFilter, priorityFilter, cityFilter]);
-
-  const selectedShipment = useMemo(
-    () => allShipments.find((item) => item.id === selectedShipmentId) ?? null,
-    [allShipments, selectedShipmentId],
-  );
+  }, [allShipments, deferredQuery, statusFilter, priorityFilter, cityFilter]);
 
   const handleResetFilters = () => {
     setSearchQuery('');
@@ -175,27 +555,66 @@ export function MasterShipmentTable() {
     setCityFilter('All');
   };
 
-  const handleStatusChange = (shipment: Shipment, nextStatus: ShipmentStatus) => {
-    if (
-      nextStatus === 'Out for Delivery' &&
-      (shipment.status === 'Unassigned' || shipment.assignedDriverId === null)
-    ) {
+  const handleToggleExpand = useCallback((shipmentId: string) => {
+    setExpandedIds((prev) => ({ ...prev, [shipmentId]: !prev[shipmentId] }));
+  }, []);
+
+  const handlePriorityChange = useCallback(
+    (shipmentId: string, priority: ShipmentPriority) => {
+      dispatch(updateShipmentPriority({ shipmentId, priority }));
+    },
+    [dispatch],
+  );
+
+  const handleStatusChange = useCallback(
+    (shipment: Shipment, nextStatus: ShipmentStatus) => {
+      if (nextStatus === 'Failed') {
+        setFailureShipmentId(shipment.id);
+        return;
+      }
+
+      if (
+        nextStatus === 'Out for Delivery' &&
+        (shipment.status === 'Unassigned' || shipment.assignedDriverId === null)
+      ) {
+        dispatch(
+          assignShipmentToDriver({
+            shipmentId: shipment.id,
+            driverId: DEFAULT_DRIVER_ID,
+          }),
+        );
+        return;
+      }
+
       dispatch(
-        assignShipmentToDriver({
+        updateShipmentStatus({
           shipmentId: shipment.id,
+          status: nextStatus,
           driverId: DEFAULT_DRIVER_ID,
         }),
       );
-      return;
-    }
+    },
+    [dispatch],
+  );
 
-    dispatch(
-      updateShipmentStatus({
-        shipmentId: shipment.id,
-        status: nextStatus,
-      }),
-    );
-  };
+  const handleFailureSubmit = useCallback(
+    (shipmentId: string, note: string) => {
+      dispatch(
+        updateShipmentStatus({
+          shipmentId,
+          status: 'Failed',
+          driverNote: note,
+          driverId: DEFAULT_DRIVER_ID,
+        }),
+      );
+      setFailureShipmentId(null);
+    },
+    [dispatch],
+  );
+
+  const handleViewCart = useCallback((shipmentId: string) => {
+    setSelectedShipmentId(shipmentId);
+  }, []);
 
   return (
     <Box>
@@ -224,7 +643,7 @@ export function MasterShipmentTable() {
                 input: {
                   startAdornment: (
                     <InputAdornment position="start">
-                      <SearchIcon sx={{ fontSize: 18, color: PALETTE.inkMuted }} />
+                      <SearchIcon sx={{ fontSize: 18, color: 'text.disabled' }} />
                     </InputAdornment>
                   ),
                 },
@@ -310,7 +729,7 @@ export function MasterShipmentTable() {
               whiteSpace: 'nowrap',
               fontFamily: MONO_FONT,
               fontVariantNumeric: 'tabular-nums',
-              color: PALETTE.inkSecondary,
+              color: 'text.secondary',
             }}
           >
             Showing {filteredShipments.length} of {allShipments.length} shipments
@@ -320,10 +739,18 @@ export function MasterShipmentTable() {
 
       <TableContainer
         component={Paper}
+        tabIndex={0}
+        role="region"
+        aria-label="Master shipment table scroll container"
         sx={{
           overflowX: 'auto',
           maxHeight: 540,
           borderRadius: '12px',
+          '&:focus-visible': {
+            outline: '2px solid',
+            outlineColor: 'primary.main',
+            outlineOffset: 2,
+          },
         }}
       >
         <Table stickyHeader size="small" aria-label="Master shipment table">
@@ -356,214 +783,17 @@ export function MasterShipmentTable() {
                 </TableCell>
               </TableRow>
             ) : (
-              filteredShipments.map((shipment) => {
-                const recipientSummary = shipment.companyName
-                  ? `${shipment.recipientName} — ${shipment.companyName}`
-                  : shipment.recipientName;
-                const fullAddress = `${shipment.streetAddress}, ${shipment.city}, ${shipment.state} ${shipment.postalCode}`;
-                const manifestSummary = buildManifestSummary(shipment);
-                const priorityTone = getPriorityTone(shipment.priority);
-                const statusTone = getStatusTone(shipment.status);
-                const manifestTooltip = (
-                  <Box>
-                    {shipment.items.map((item) => (
-                      <Typography
-                        key={item.id}
-                        variant="caption"
-                        display="block"
-                        sx={{ color: 'inherit' }}
-                      >
-                        {item.title} × {item.quantity}
-                      </Typography>
-                    ))}
-                  </Box>
-                );
-
-                return (
-                  <TableRow
-                    key={shipment.id}
-                    hover
-                    sx={{
-                      '&:hover': {
-                        bgcolor: '#FAF9F6',
-                      },
-                      '&:hover td[data-sticky="true"]': {
-                        bgcolor: '#FAF9F6',
-                      },
-                    }}
-                  >
-                    <TableCell data-sticky="true" sx={STICKY_LEFT_BODY_SX}>
-                      <Typography
-                        variant="body2"
-                        noWrap
-                        sx={{
-                          fontFamily: MONO_FONT,
-                          fontWeight: 500,
-                          fontSize: '0.8125rem',
-                          color: PALETTE.accent,
-                        }}
-                      >
-                        {shipment.trackingId}
-                      </Typography>
-                    </TableCell>
-
-                    <TableCell sx={{ ...BODY_CELL_SX, maxWidth: 216 }}>
-                      <Tooltip title={recipientSummary} arrow placement="top-start">
-                        <Typography variant="body2" noWrap sx={{ maxWidth: 196 }}>
-                          {recipientSummary}
-                        </Typography>
-                      </Tooltip>
-                    </TableCell>
-
-                    <TableCell sx={BODY_CELL_SX}>
-                      <Typography
-                        variant="caption"
-                        noWrap
-                        sx={{ fontFamily: MONO_FONT, color: PALETTE.inkSecondary }}
-                      >
-                        {shipment.phone}
-                      </Typography>
-                    </TableCell>
-
-                    <TableCell sx={{ ...BODY_CELL_SX, maxWidth: 204 }}>
-                      <Tooltip title={fullAddress} arrow placement="top-start">
-                        <Typography variant="body2" noWrap sx={{ maxWidth: 184 }}>
-                          {shipment.streetAddress}
-                        </Typography>
-                      </Tooltip>
-                    </TableCell>
-
-                    <TableCell sx={BODY_CELL_SX}>
-                      <Typography variant="body2" noWrap>
-                        {shipment.city}{' '}
-                        <Box
-                          component="span"
-                          sx={{ fontFamily: MONO_FONT, fontSize: '0.78rem', color: PALETTE.inkMuted }}
-                        >
-                          / {shipment.postalCode}
-                        </Box>
-                      </Typography>
-                    </TableCell>
-
-                    <TableCell sx={{ ...BODY_CELL_SX, maxWidth: 224 }}>
-                      <Tooltip title={manifestTooltip} arrow placement="top-start">
-                        <Typography variant="body2" noWrap sx={{ maxWidth: 204, color: PALETTE.inkSecondary }}>
-                          {manifestSummary}
-                        </Typography>
-                      </Tooltip>
-                    </TableCell>
-
-                    <TableCell align="right" sx={BODY_CELL_SX}>
-                      <Typography
-                        variant="body2"
-                        noWrap
-                        sx={{
-                          fontFamily: MONO_FONT,
-                          fontWeight: 500,
-                          fontSize: '0.8125rem',
-                          fontVariantNumeric: 'tabular-nums',
-                        }}
-                      >
-                        {formatCurrency(shipment.codTotal)}
-                      </Typography>
-                    </TableCell>
-
-                    <TableCell sx={BODY_CELL_SX}>
-                      <Select
-                        size="small"
-                        value={shipment.priority}
-                        SelectDisplayProps={{
-                          'aria-label': `Priority for ${shipment.trackingId}`,
-                        }}
-                        onChange={(event) =>
-                          dispatch(
-                            updateShipmentPriority({
-                              shipmentId: shipment.id,
-                              priority: event.target.value as ShipmentPriority,
-                            }),
-                          )
-                        }
-                        sx={{
-                          minWidth: 112,
-                          bgcolor: priorityTone.bg,
-                          '& .MuiOutlinedInput-notchedOutline': {
-                            borderColor: priorityTone.border,
-                          },
-                          '& .MuiSelect-select': {
-                            py: 0.5,
-                            fontSize: '0.8125rem',
-                            color: priorityTone.text,
-                            fontWeight: 500,
-                          },
-                        }}
-                      >
-                        {PRIORITY_OPTIONS.map((option) => (
-                          <MenuItem key={option} value={option}>
-                            {option}
-                          </MenuItem>
-                        ))}
-                      </Select>
-                    </TableCell>
-
-                    <TableCell sx={BODY_CELL_SX}>
-                      <Select
-                        size="small"
-                        value={shipment.status}
-                        SelectDisplayProps={{
-                          'aria-label': `Status for ${shipment.trackingId}`,
-                        }}
-                        onChange={(event) =>
-                          handleStatusChange(
-                            shipment,
-                            event.target.value as ShipmentStatus,
-                          )
-                        }
-                        sx={{
-                          minWidth: 150,
-                          bgcolor: statusTone.bg,
-                          '& .MuiOutlinedInput-notchedOutline': {
-                            borderColor: statusTone.border,
-                          },
-                          '& .MuiSelect-select': {
-                            py: 0.5,
-                            fontSize: '0.8125rem',
-                            color: statusTone.text,
-                            fontWeight: 500,
-                          },
-                        }}
-                      >
-                        {STATUS_OPTIONS.map((option) => (
-                          <MenuItem key={option} value={option}>
-                            {option}
-                          </MenuItem>
-                        ))}
-                      </Select>
-                    </TableCell>
-
-                    <TableCell
-                      align="right"
-                      data-sticky="true"
-                      sx={STICKY_RIGHT_BODY_SX}
-                    >
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        color="secondary"
-                        onClick={() => setSelectedShipmentId(shipment.id)}
-                        sx={{
-                          whiteSpace: 'nowrap',
-                          height: 30,
-                          px: 1.5,
-                          fontSize: '0.78rem',
-                          color: PALETTE.inkPrimary,
-                        }}
-                      >
-                        View Cart
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })
+              filteredShipments.map((shipment) => (
+                <ShipmentTableRow
+                  key={shipment.id}
+                  shipment={shipment}
+                  expanded={Boolean(expandedIds[shipment.id])}
+                  onToggleExpand={handleToggleExpand}
+                  onPriorityChange={handlePriorityChange}
+                  onStatusChange={handleStatusChange}
+                  onViewCart={handleViewCart}
+                />
+              ))
             )}
           </TableBody>
         </Table>
@@ -573,6 +803,13 @@ export function MasterShipmentTable() {
         shipment={selectedShipment}
         open={selectedShipment !== null}
         onClose={() => setSelectedShipmentId(null)}
+      />
+
+      <FailureNoteDialog
+        shipment={failureShipment}
+        open={failureShipment !== null}
+        onClose={() => setFailureShipmentId(null)}
+        onSubmit={handleFailureSubmit}
       />
     </Box>
   );

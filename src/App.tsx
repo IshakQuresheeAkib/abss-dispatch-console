@@ -1,29 +1,40 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Box, CircularProgress } from '@mui/material';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { RouteGuard } from './components/RouteGuard';
 import { useAuth } from './context/AuthContext';
-import { AdminPage } from './pages/AdminPage';
-import { LoginPage } from './pages/LoginPage';
-import { WorkspacePage } from './pages/WorkspacePage';
 import { useAppDispatch } from './store';
 import { seedShipmentsIfEmpty } from './store/shipmentsSlice';
+
+const LoginPage = lazy(() =>
+  import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })),
+);
+const AdminPage = lazy(() =>
+  import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })),
+);
+const WorkspacePage = lazy(() =>
+  import('./pages/WorkspacePage').then((m) => ({ default: m.WorkspacePage })),
+);
+
+function RouteLoader() {
+  return (
+    <Box
+      sx={{
+        minHeight: '100vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <CircularProgress size={28} aria-label="Loading view" />
+    </Box>
+  );
+}
 
 function FallbackRedirect() {
   const { user, loading } = useAuth();
   if (loading) {
-    return (
-      <Box
-        sx={{
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <CircularProgress aria-label="Loading session" />
-      </Box>
-    );
+    return <RouteLoader />;
   }
   if (!user) {
     return <Navigate to="/login" replace />;
@@ -45,26 +56,28 @@ export function App() {
 
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route
-          path="/workspace"
-          element={
-            <RouteGuard allowedRole="user">
-              <WorkspacePage />
-            </RouteGuard>
-          }
-        />
-        <Route
-          path="/admin"
-          element={
-            <RouteGuard allowedRole="admin">
-              <AdminPage />
-            </RouteGuard>
-          }
-        />
-        <Route path="*" element={<FallbackRedirect />} />
-      </Routes>
+      <Suspense fallback={<RouteLoader />}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route
+            path="/workspace"
+            element={
+              <RouteGuard allowedRole="user">
+                <WorkspacePage />
+              </RouteGuard>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <RouteGuard allowedRole="admin">
+                <AdminPage />
+              </RouteGuard>
+            }
+          />
+          <Route path="*" element={<FallbackRedirect />} />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

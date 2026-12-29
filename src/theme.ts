@@ -3,10 +3,37 @@ import { createTheme } from '@mui/material/styles';
 export const MONO_FONT = "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
 export const EASING_CURVE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
-export const PALETTE = {
+declare module '@mui/material/styles' {
+  interface Palette {
+    surface: {
+      raised: string;
+      hover: string;
+      deliveredTint: string;
+    };
+    border: {
+      subtle: string;
+      strong: string;
+    };
+  }
+  interface PaletteOptions {
+    surface?: {
+      raised: string;
+      hover: string;
+      deliveredTint: string;
+    };
+    border?: {
+      subtle: string;
+      strong: string;
+    };
+  }
+}
+
+const COLORS = {
   canvas: '#F6F5F1',
-  surface: '#FFFFFF',
+  paper: '#FFFFFF',
   raised: '#F1EFEA',
+  hover: '#FAF9F6',
+  deliveredTint: '#FAFBF9',
   inkPrimary: '#181715',
   inkSecondary: '#57534E',
   inkMuted: '#78716C',
@@ -14,52 +41,56 @@ export const PALETTE = {
   hairlineStrong: 'rgba(24, 23, 21, 0.18)',
   accent: '#C2410C',
   accentHover: '#9A3412',
-  accentSoft: 'rgba(194, 65, 12, 0.08)',
   delivered: '#15803D',
-  deliveredSoft: 'rgba(21, 128, 61, 0.08)',
   transit: '#1D4ED8',
-  transitSoft: 'rgba(29, 78, 216, 0.08)',
   failed: '#B91C1C',
-  failedSoft: 'rgba(185, 28, 28, 0.08)',
   fragile: '#B45309',
-  fragileSoft: 'rgba(180, 83, 9, 0.09)',
 } as const;
 
 export const theme = createTheme({
   palette: {
     mode: 'light',
     primary: {
-      main: PALETTE.accent,
-      dark: PALETTE.accentHover,
+      main: COLORS.accent,
+      dark: COLORS.accentHover,
       contrastText: '#FFFFFF',
     },
     secondary: {
-      main: PALETTE.inkPrimary,
+      main: COLORS.inkPrimary,
       dark: '#0C0B0A',
       contrastText: '#FFFFFF',
     },
     success: {
-      main: PALETTE.delivered,
+      main: COLORS.delivered,
     },
     error: {
-      main: PALETTE.failed,
+      main: COLORS.failed,
     },
     warning: {
-      main: PALETTE.fragile,
+      main: COLORS.fragile,
     },
     info: {
-      main: PALETTE.transit,
+      main: COLORS.transit,
     },
     background: {
-      default: PALETTE.canvas,
-      paper: PALETTE.surface,
+      default: COLORS.canvas,
+      paper: COLORS.paper,
     },
     text: {
-      primary: PALETTE.inkPrimary,
-      secondary: PALETTE.inkSecondary,
-      disabled: PALETTE.inkMuted,
+      primary: COLORS.inkPrimary,
+      secondary: COLORS.inkSecondary,
+      disabled: COLORS.inkMuted,
     },
-    divider: PALETTE.hairline,
+    divider: COLORS.hairline,
+    surface: {
+      raised: COLORS.raised,
+      hover: COLORS.hover,
+      deliveredTint: COLORS.deliveredTint,
+    },
+    border: {
+      subtle: COLORS.hairline,
+      strong: COLORS.hairlineStrong,
+    },
   },
   typography: {
     fontFamily: "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
@@ -120,8 +151,8 @@ export const theme = createTheme({
     MuiCssBaseline: {
       styleOverrides: {
         body: {
-          backgroundColor: PALETTE.canvas,
-          color: PALETTE.inkPrimary,
+          backgroundColor: COLORS.canvas,
+          color: COLORS.inkPrimary,
           WebkitFontSmoothing: 'antialiased',
         },
       },
@@ -133,7 +164,7 @@ export const theme = createTheme({
       styleOverrides: {
         root: {
           backgroundImage: 'none',
-          border: `1px solid ${PALETTE.hairline}`,
+          border: `1px solid ${COLORS.hairline}`,
         },
       },
     },
@@ -144,7 +175,7 @@ export const theme = createTheme({
       styleOverrides: {
         root: {
           backgroundImage: 'none',
-          border: `1px solid ${PALETTE.hairline}`,
+          border: `1px solid ${COLORS.hairline}`,
           borderRadius: 12,
         },
       },
@@ -162,10 +193,10 @@ export const theme = createTheme({
           },
         },
         outlined: {
-          borderColor: PALETTE.hairlineStrong,
+          borderColor: COLORS.hairlineStrong,
           '&:hover': {
-            borderColor: PALETTE.inkPrimary,
-            backgroundColor: PALETTE.raised,
+            borderColor: COLORS.inkPrimary,
+            backgroundColor: COLORS.raised,
           },
         },
       },
@@ -174,12 +205,12 @@ export const theme = createTheme({
       styleOverrides: {
         root: {
           borderRadius: 8,
-          backgroundColor: PALETTE.surface,
+          backgroundColor: COLORS.paper,
           '& .MuiOutlinedInput-notchedOutline': {
-            borderColor: PALETTE.hairlineStrong,
+            borderColor: COLORS.hairlineStrong,
           },
           '&:hover .MuiOutlinedInput-notchedOutline': {
-            borderColor: PALETTE.inkSecondary,
+            borderColor: COLORS.inkSecondary,
           },
         },
       },
@@ -195,37 +226,47 @@ export const theme = createTheme({
     MuiTableCell: {
       styleOverrides: {
         root: {
-          borderBottomColor: PALETTE.hairline,
+          borderBottomColor: COLORS.hairline,
         },
       },
     },
     MuiDialog: {
       styleOverrides: {
         paper: {
-          backgroundColor: PALETTE.surface,
+          backgroundColor: COLORS.paper,
           borderRadius: 14,
           boxShadow: '0 16px 40px rgba(24, 23, 21, 0.16)',
+        },
+      },
+    },
+    MuiMenu: {
+      styleOverrides: {
+        paper: {
+          borderRadius: 8,
+          boxShadow: '0 8px 24px rgba(24, 23, 21, 0.12)',
         },
       },
     },
     MuiBackdrop: {
       styleOverrides: {
         root: {
-          backgroundColor: 'rgba(24, 23, 21, 0.45)',
+          '&:not(.MuiBackdrop-invisible)': {
+            backgroundColor: 'rgba(24, 23, 21, 0.45)',
+          },
         },
       },
     },
     MuiTooltip: {
       styleOverrides: {
         tooltip: {
-          backgroundColor: PALETTE.inkPrimary,
+          backgroundColor: COLORS.inkPrimary,
           color: '#FFFFFF',
           fontSize: '0.75rem',
           borderRadius: 6,
           padding: '6px 10px',
         },
         arrow: {
-          color: PALETTE.inkPrimary,
+          color: COLORS.inkPrimary,
         },
       },
     },

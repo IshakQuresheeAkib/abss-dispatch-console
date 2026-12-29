@@ -9,7 +9,6 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { PALETTE } from '../../theme';
 import type { Shipment } from '../../types/shipment';
 
 export interface FailureNoteDialogProps {
@@ -60,7 +59,7 @@ export function FailureNoteDialog({
       <form onSubmit={handleSubmit} noValidate>
         <DialogTitle
           id="failure-note-dialog-title"
-          sx={{ py: 2, px: 3, color: PALETTE.inkPrimary }}
+          sx={{ py: 2, px: 3 }}
         >
           Report Failed Delivery ({shipment.trackingId})
         </DialogTitle>
@@ -88,7 +87,7 @@ export function FailureNoteDialog({
             error={Boolean(validationError)}
             helperText={
               validationError ??
-              'Saved to the shipment record and visible to dispatch'
+              'Saved to the shipment record and visible across admin and driver views'
             }
           />
         </DialogContent>

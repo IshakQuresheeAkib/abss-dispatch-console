@@ -3,6 +3,7 @@ import {
   Alert,
   Box,
   Button,
+  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -18,13 +19,10 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
-import { MONO_FONT, PALETTE } from '../../theme';
+import { MONO_FONT } from '../../theme';
 import type { Shipment } from '../../types/shipment';
-import {
-  formatCurrency,
-  getPriorityTone,
-  getStatusTone,
-} from '../../utils/shipmentStyles';
+import { formatCurrency } from '../../utils/shipmentStyles';
+import { PriorityChip, StatusChip } from '../ShipmentChips';
 
 export interface ManifestDialogProps {
   shipment: Shipment | null;
@@ -38,8 +36,6 @@ export function ManifestDialog({ shipment, open, onClose }: ManifestDialogProps)
   }
 
   const fullAddress = `${shipment.streetAddress}, ${shipment.city}, ${shipment.state} ${shipment.postalCode}`;
-  const priorityTone = getPriorityTone(shipment.priority);
-  const statusTone = getStatusTone(shipment.status);
 
   return (
     <Dialog
@@ -60,12 +56,12 @@ export function ManifestDialog({ shipment, open, onClose }: ManifestDialogProps)
         }}
       >
         <Stack direction="row" spacing={1.25} alignItems="baseline">
-          <Typography variant="h6" component="span" sx={{ color: PALETTE.inkPrimary }}>
+          <Typography variant="h6" component="span">
             Parcel manifest
           </Typography>
           <Typography
             variant="caption"
-            sx={{ fontFamily: MONO_FONT, color: PALETTE.accent, fontWeight: 500 }}
+            sx={{ fontFamily: MONO_FONT, color: 'primary.main', fontWeight: 500 }}
           >
             {shipment.trackingId}
           </Typography>
@@ -79,76 +75,23 @@ export function ManifestDialog({ shipment, open, onClose }: ManifestDialogProps)
 
       <DialogContent sx={{ px: 3, py: 2.5 }}>
         <Stack spacing={2.5}>
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-            <Box
-              sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 0.75,
-                px: 1.25,
-                py: 0.4,
-                borderRadius: '6px',
-                bgcolor: statusTone.bg,
-                border: `1px solid ${statusTone.border}`,
-              }}
-            >
-              <Box
-                sx={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: '50%',
-                  bgcolor: statusTone.dot,
-                }}
-              />
-              <Typography variant="caption" sx={{ color: statusTone.text, fontWeight: 500 }}>
-                {shipment.status}
-              </Typography>
-            </Box>
-
-            <Box
-              sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 0.75,
-                px: 1.25,
-                py: 0.4,
-                borderRadius: '6px',
-                bgcolor: priorityTone.bg,
-                border: `1px solid ${priorityTone.border}`,
-              }}
-            >
-              <Box
-                sx={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: '50%',
-                  bgcolor: priorityTone.dot,
-                }}
-              />
-              <Typography variant="caption" sx={{ color: priorityTone.text, fontWeight: 500 }}>
-                {shipment.priority}
-              </Typography>
-            </Box>
-
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
+            <StatusChip status={shipment.status} />
+            <PriorityChip priority={shipment.priority} />
             {shipment.assignedDriverId && (
-              <Box
+              <Chip
+                size="small"
+                variant="outlined"
+                label={shipment.assignedDriverId}
                 sx={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  px: 1.25,
-                  py: 0.4,
-                  borderRadius: '6px',
-                  bgcolor: PALETTE.raised,
-                  border: `1px solid ${PALETTE.hairline}`,
+                  height: 22,
+                  fontFamily: MONO_FONT,
+                  fontSize: '0.72rem',
+                  bgcolor: 'surface.raised',
+                  borderColor: 'divider',
+                  color: 'text.secondary',
                 }}
-              >
-                <Typography
-                  variant="caption"
-                  sx={{ fontFamily: MONO_FONT, color: PALETTE.inkSecondary }}
-                >
-                  {shipment.assignedDriverId}
-                </Typography>
-              </Box>
+              />
             )}
           </Stack>
 
@@ -156,17 +99,18 @@ export function ManifestDialog({ shipment, open, onClose }: ManifestDialogProps)
             sx={{
               p: 2,
               borderRadius: '8px',
-              bgcolor: PALETTE.canvas,
-              border: `1px solid ${PALETTE.hairline}`,
+              bgcolor: 'background.default',
+              border: 1,
+              borderColor: 'divider',
             }}
           >
-            <Typography variant="subtitle2" sx={{ color: PALETTE.inkPrimary }}>
+            <Typography variant="subtitle2">
               {shipment.recipientName}
               {shipment.companyName ? ` — ${shipment.companyName}` : ''}
             </Typography>
             <Typography
               variant="caption"
-              sx={{ fontFamily: MONO_FONT, color: PALETTE.inkSecondary, display: 'block', mt: 0.5 }}
+              sx={{ fontFamily: MONO_FONT, color: 'text.secondary', display: 'block', mt: 0.5 }}
             >
               {shipment.phone}
             </Typography>
@@ -183,23 +127,24 @@ export function ManifestDialog({ shipment, open, onClose }: ManifestDialogProps)
 
           <TableContainer
             sx={{
-              border: `1px solid ${PALETTE.hairline}`,
+              border: 1,
+              borderColor: 'divider',
               borderRadius: '8px',
             }}
           >
             <Table size="small" aria-label="Parcel manifest items">
               <TableHead>
-                <TableRow sx={{ bgcolor: PALETTE.raised }}>
-                  <TableCell sx={{ fontWeight: 500, color: PALETTE.inkSecondary }}>
+                <TableRow sx={{ bgcolor: 'surface.raised' }}>
+                  <TableCell sx={{ fontWeight: 500, color: 'text.secondary' }}>
                     Product Title
                   </TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 500, color: PALETTE.inkSecondary }}>
+                  <TableCell align="right" sx={{ fontWeight: 500, color: 'text.secondary' }}>
                     Qty
                   </TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 500, color: PALETTE.inkSecondary }}>
+                  <TableCell align="right" sx={{ fontWeight: 500, color: 'text.secondary' }}>
                     Unit Price
                   </TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 500, color: PALETTE.inkSecondary }}>
+                  <TableCell align="right" sx={{ fontWeight: 500, color: 'text.secondary' }}>
                     Subtotal
                   </TableCell>
                 </TableRow>
@@ -231,8 +176,9 @@ export function ManifestDialog({ shipment, open, onClose }: ManifestDialogProps)
               px: 2,
               py: 1.5,
               borderRadius: '8px',
-              bgcolor: PALETTE.raised,
-              border: `1px solid ${PALETTE.hairline}`,
+              bgcolor: 'surface.raised',
+              border: 1,
+              borderColor: 'divider',
             }}
           >
             <Typography variant="body2" color="text.secondary">
@@ -243,7 +189,7 @@ export function ManifestDialog({ shipment, open, onClose }: ManifestDialogProps)
               sx={{
                 fontFamily: MONO_FONT,
                 fontVariantNumeric: 'tabular-nums',
-                color: PALETTE.accent,
+                color: 'primary.main',
                 fontWeight: 600,
               }}
             >

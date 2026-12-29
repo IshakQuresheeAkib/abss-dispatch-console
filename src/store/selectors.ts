@@ -2,11 +2,28 @@ import { createSelector } from '@reduxjs/toolkit';
 import type { DriverKpis, Shipment } from '../types/shipment';
 import type { RootState } from './index';
 
+export interface AdminSummary {
+  totalCount: number;
+  unassignedCount: number;
+  activeQueueCount: number;
+  totalCod: number;
+}
+
 const selectShipmentIds = (state: RootState): string[] => state.shipments.ids;
 const selectShipmentEntities = (state: RootState): Record<string, Shipment> =>
   state.shipments.entities;
 const selectDriverIdArg = (_state: RootState, driverId: string): string =>
   driverId;
+
+export const selectShipmentById = (
+  state: RootState,
+  shipmentId: string | null,
+): Shipment | null => {
+  if (!shipmentId) {
+    return null;
+  }
+  return state.shipments.entities[shipmentId] ?? null;
+};
 
 export const selectAllShipments = createSelector(
   [selectShipmentIds, selectShipmentEntities],
@@ -54,6 +71,31 @@ export const selectDriverKpis = createSelector(
       assignedCount: driverShipments.length,
       completedCount,
       remainingCod: Number(remainingCodRaw.toFixed(2)),
+    };
+  },
+);
+
+export const selectAdminSummary = createSelector(
+  [selectAllShipments, selectDriverIdArg],
+  (shipments, driverId): AdminSummary => {
+    let unassignedCount = 0;
+    let activeQueueCount = 0;
+    let totalCodRaw = 0;
+
+    for (const shipment of shipments) {
+      totalCodRaw += shipment.codTotal;
+      if (shipment.assignedDriverId === null) {
+        unassignedCount += 1;
+      } else if (shipment.assignedDriverId === driverId) {
+        activeQueueCount += 1;
+      }
+    }
+
+    return {
+      totalCount: shipments.length,
+      unassignedCount,
+      activeQueueCount,
+      totalCod: Number(totalCodRaw.toFixed(2)),
     };
   },
 );

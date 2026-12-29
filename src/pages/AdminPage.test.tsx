@@ -295,4 +295,46 @@ describe('AdminPage', () => {
     expect(within(dialog).getByText('USB-C Docking Hub')).toBeInTheDocument();
     expect(within(dialog).getByText('$224.00')).toBeInTheDocument();
   });
+
+  it('expands a nested manifest row inside the Master Shipment Table', async () => {
+    const user = userEvent.setup();
+    renderAdminPage();
+
+    expect(
+      screen.queryByRole('table', { name: /Nested manifest for TRK-1001/i }),
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Expand manifest for TRK-1001' }),
+    );
+
+    const nestedTable = screen.getByRole('table', {
+      name: /Nested manifest for TRK-1001/i,
+    });
+    expect(within(nestedTable).getByText('Wireless Mechanical Keyboard')).toBeInTheDocument();
+    expect(within(nestedTable).getByText('$179.00')).toBeInTheDocument();
+  });
+
+  it('opens FailureNoteDialog when Admin switches status to Failed inline and saves note', async () => {
+    const user = userEvent.setup();
+    const { store } = renderAdminPage();
+
+    const statusSelect = screen.getByLabelText('Status for TRK-1003');
+    await user.click(statusSelect);
+    await user.click(screen.getByRole('option', { name: 'Failed' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Report Failed Delivery (TRK-1003)')).toBeInTheDocument();
+
+    await user.type(
+      within(dialog).getByLabelText(/Reason for delivery failure/i),
+      'Gate locked',
+    );
+    await user.click(within(dialog).getByRole('button', { name: /Save Failure Note/i }));
+
+    const updated = store.getState().shipments.entities['3'];
+    expect(updated.status).toBe('Failed');
+    expect(updated.driverNote).toBe('Gate locked');
+    expect(updated.assignedDriverId).toBe(DEFAULT_DRIVER_ID);
+  });
 });

@@ -72,6 +72,40 @@ const PRIORITY_CYCLE: readonly ShipmentPriority[] = [
 
 const INITIAL_DRIVER_ASSIGNMENT_COUNT = 3;
 
+function getNextRouteOrder(
+  state: ShipmentsState,
+  driverId: string,
+  excludeId?: string,
+): number {
+  let maxOrder = -1;
+  for (const id of state.ids) {
+    const candidate = state.entities[id];
+    if (
+      candidate &&
+      candidate.id !== excludeId &&
+      candidate.assignedDriverId === driverId &&
+      candidate.routeOrder > maxOrder
+    ) {
+      maxOrder = candidate.routeOrder;
+    }
+  }
+  return maxOrder + 1;
+}
+
+function compactDriverRouteOrder(state: ShipmentsState, driverId: string): void {
+  const assigned: Shipment[] = [];
+  for (const id of state.ids) {
+    const shipment = state.entities[id];
+    if (shipment && shipment.assignedDriverId === driverId) {
+      assigned.push(shipment);
+    }
+  }
+  assigned.sort((a, b) => a.routeOrder - b.routeOrder);
+  assigned.forEach((shipment, index) => {
+    shipment.routeOrder = index;
+  });
+}
+
 export function mergeUsersAndCarts(
   users: DummyUser[],
   carts: DummyCart[],
@@ -92,8 +126,7 @@ export function mergeUsersAndCarts(
       return { cart, user: null };
     });
 
-  // Fallback 1-to-1 pairing for live DummyJSON carts whose userId falls outside the fetched user window
-  const remainingUsers = users.filter((u) => !usedUserIds.has(u.id));
+  const remainingUsers = users.filter((user) => !usedUserIds.has(user.id));
   let fallbackIndex = 0;
 
   const shipments: Shipment[] = [];
@@ -178,7 +211,10 @@ export const seedShipmentsIfEmpty = createAsyncThunk<
     }
   },
   {
-    condition: (_, { getState }) => getState().shipments.ids.length === 0,
+    condition: (_, { getState }) => {
+      const { ids, loading, seeded } = getState().shipments;
+      return !loading && !seeded && ids.length === 0;
+    },
   },
 );
 
@@ -196,30 +232,44 @@ export const shipmentsSlice = createSlice({
   reducers: {
     assignShipmentToDriver(
       state,
-      action: PayloadAction<{ shipmentId: string; driverId: string }>,
+      action: PayloadAction<{
+        shipmentId: string;
+        driverId: string;
+        insertIndex?: number;
+      }>,
     ) {
-      const { shipmentId, driverId } = action.payload;
+      const { shipmentId, driverId, insertIndex } = action.payload;
       const shipment = state.entities[shipmentId];
       if (!shipment) {
         return;
       }
 
-      let maxRouteOrder = -1;
+      shipment.assignedDriverId = driverId;
+      shipment.status = 'Out for Delivery';
+
+      if (insertIndex === undefined) {
+        shipment.routeOrder = getNextRouteOrder(state, driverId, shipmentId);
+        return;
+      }
+
+      const driverShipments: Shipment[] = [];
       for (const id of state.ids) {
         const candidate = state.entities[id];
         if (
           candidate &&
           candidate.id !== shipmentId &&
-          candidate.assignedDriverId === driverId &&
-          candidate.routeOrder > maxRouteOrder
+          candidate.assignedDriverId === driverId
         ) {
-          maxRouteOrder = candidate.routeOrder;
+          driverShipments.push(candidate);
         }
       }
+      driverShipments.sort((a, b) => a.routeOrder - b.routeOrder);
 
-      shipment.assignedDriverId = driverId;
-      shipment.status = 'Out for Delivery';
-      shipment.routeOrder = maxRouteOrder + 1;
+      const clampedIndex = Math.max(0, Math.min(insertIndex, driverShipments.length));
+      driverShipments.splice(clampedIndex, 0, shipment);
+      driverShipments.forEach((item, index) => {
+        item.routeOrder = index;
+      });
     },
 
     unassignShipment(state, action: PayloadAction<string>) {
@@ -227,10 +277,15 @@ export const shipmentsSlice = createSlice({
       if (!shipment) {
         return;
       }
+      const previousDriverId = shipment.assignedDriverId;
       shipment.assignedDriverId = null;
       shipment.status = 'Unassigned';
       shipment.routeOrder = -1;
       shipment.driverNote = '';
+
+      if (previousDriverId) {
+        compactDriverRouteOrder(state, previousDriverId);
+      }
     },
 
     reorderDriverRoute(
@@ -252,19 +307,32 @@ export const shipmentsSlice = createSlice({
         shipmentId: string;
         status: ShipmentStatus;
         driverNote?: string;
+        driverId?: string;
       }>,
     ) {
-      const { shipmentId, status, driverNote } = action.payload;
+      const { shipmentId, status, driverNote, driverId } = action.payload;
       const shipment = state.entities[shipmentId];
       if (!shipment) {
         return;
       }
 
+      const previousDriverId = shipment.assignedDriverId;
       shipment.status = status;
 
       if (status === 'Unassigned') {
         shipment.assignedDriverId = null;
         shipment.routeOrder = -1;
+        shipment.driverNote = '';
+        if (previousDriverId) {
+          compactDriverRouteOrder(state, previousDriverId);
+        }
+        return;
+      }
+
+      if (shipment.assignedDriverId === null) {
+        const targetDriverId = driverId ?? DEFAULT_DRIVER_ID;
+        shipment.assignedDriverId = targetDriverId;
+        shipment.routeOrder = getNextRouteOrder(state, targetDriverId, shipmentId);
       }
 
       if (driverNote !== undefined) {

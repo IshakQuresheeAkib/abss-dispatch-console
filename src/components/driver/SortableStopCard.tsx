@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import CheckIcon from '@mui/icons-material/Check';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import {
@@ -12,6 +14,7 @@ import {
   Box,
   Button,
   Card,
+  Chip,
   Collapse,
   Divider,
   IconButton,
@@ -25,13 +28,10 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { EASING_CURVE, MONO_FONT, PALETTE } from '../../theme';
+import { EASING_CURVE, MONO_FONT } from '../../theme';
 import type { Shipment } from '../../types/shipment';
-import {
-  formatCurrency,
-  getPriorityTone,
-  getStatusTone,
-} from '../../utils/shipmentStyles';
+import { formatCurrency } from '../../utils/shipmentStyles';
+import { PriorityChip, StatusChip } from '../ShipmentChips';
 
 export interface SortableStopCardProps {
   shipment: Shipment;
@@ -40,10 +40,10 @@ export interface SortableStopCardProps {
   isNextStop?: boolean;
   onMove: (fromIndex: number, toIndex: number) => void;
   onDeliver: (shipmentId: string) => void;
-  onOpenFailureDialog: (shipment: Shipment) => void;
+  onOpenFailureDialog: (shipmentId: string) => void;
 }
 
-export function SortableStopCard({
+export const SortableStopCard = memo(function SortableStopCard({
   shipment,
   index,
   totalCount,
@@ -70,21 +70,19 @@ export function SortableStopCard({
 
   const fullAddressTooltip = `${shipment.streetAddress}, ${shipment.city}, ${shipment.state} ${shipment.postalCode} · ${shipment.phone}`;
   const isDelivered = shipment.status === 'Delivered';
-  const priorityTone = getPriorityTone(shipment.priority);
-  const statusTone = getStatusTone(shipment.status);
   const stopNumber = String(index + 1).padStart(2, '0');
 
   const nodeBg = isDelivered
-    ? PALETTE.delivered
+    ? 'success.main'
     : isNextStop
-      ? PALETTE.accent
-      : PALETTE.surface;
-  const nodeColor = isDelivered || isNextStop ? '#FFFFFF' : PALETTE.inkPrimary;
+      ? 'primary.main'
+      : 'background.paper';
+  const nodeColor = isDelivered || isNextStop ? '#FFFFFF' : 'text.primary';
   const nodeBorder = isDelivered
-    ? PALETTE.delivered
+    ? 'success.main'
     : isNextStop
-      ? PALETTE.accent
-      : PALETTE.hairlineStrong;
+      ? 'primary.main'
+      : 'border.strong';
 
   return (
     <Box
@@ -97,7 +95,6 @@ export function SortableStopCard({
         pb: index < totalCount - 1 ? 1.5 : 0,
       }}
     >
-      {/* Signature vertical route-line spine (sm+) */}
       <Box
         aria-hidden="true"
         sx={{
@@ -115,7 +112,8 @@ export function SortableStopCard({
               top: 0,
               height: 18,
               width: 0,
-              borderLeft: `1.5px dashed ${PALETTE.hairlineStrong}`,
+              borderLeft: '1.5px dashed',
+              borderColor: 'border.strong',
             }}
           />
         )}
@@ -126,7 +124,8 @@ export function SortableStopCard({
             borderRadius: '50%',
             bgcolor: nodeBg,
             color: nodeColor,
-            border: `1.5px solid ${nodeBorder}`,
+            border: '1.5px solid',
+            borderColor: nodeBorder,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -145,27 +144,26 @@ export function SortableStopCard({
               flexGrow: 1,
               width: 0,
               mt: 0.5,
-              borderLeft: `1.5px dashed ${PALETTE.hairlineStrong}`,
+              borderLeft: '1.5px dashed',
+              borderColor: 'border.strong',
             }}
           />
         )}
       </Box>
 
-      {/* Stop card */}
       <Card
         data-testid={`stop-card-${shipment.trackingId}`}
         sx={{
           p: { xs: 2, sm: 2.25 },
           borderRadius: '12px',
-          bgcolor: isDelivered ? '#FAFBF9' : PALETTE.surface,
+          bgcolor: isDelivered ? 'surface.deliveredTint' : 'background.paper',
           opacity: isDragging ? 0.65 : 1,
-          border: `1px solid ${
-            isDragging
-              ? PALETTE.accent
-              : isDelivered
-                ? 'rgba(21, 128, 61, 0.24)'
-                : PALETTE.hairline
-          }`,
+          border: '1px solid',
+          borderColor: isDragging
+            ? 'primary.main'
+            : isDelivered
+              ? 'rgba(21, 128, 61, 0.24)'
+              : 'divider',
           boxShadow: isDragging
             ? '0 8px 24px rgba(24, 23, 21, 0.12)'
             : '0 1px 2px rgba(24, 23, 21, 0.03)',
@@ -177,14 +175,18 @@ export function SortableStopCard({
           spacing={2}
           alignItems={{ xs: 'stretch', md: 'center' }}
         >
-          {/* Left: drag handle, keyboard reorder, stop details */}
           <Stack
             direction="row"
             spacing={1.25}
             alignItems="flex-start"
             sx={{ flexGrow: 1, minWidth: 0 }}
           >
-            <Stack direction="row" spacing={0.25} alignItems="center" sx={{ flexShrink: 0, pt: 0.25 }}>
+            <Stack
+              direction="row"
+              spacing={0.25}
+              alignItems="center"
+              sx={{ flexShrink: 0, pt: 0.25 }}
+            >
               <Tooltip title={`Drag stop ${shipment.trackingId}`}>
                 <IconButton
                   size="small"
@@ -193,7 +195,7 @@ export function SortableStopCard({
                   {...listeners}
                   sx={{
                     cursor: 'grab',
-                    color: PALETTE.inkMuted,
+                    color: 'text.disabled',
                     '&:active': { cursor: 'grabbing' },
                   }}
                 >
@@ -207,7 +209,7 @@ export function SortableStopCard({
                   aria-label={`Move ${shipment.trackingId} up`}
                   disabled={index === 0}
                   onClick={() => onMove(index, index - 1)}
-                  sx={{ p: 0.25, color: PALETTE.inkSecondary }}
+                  sx={{ p: 0.25, color: 'text.secondary' }}
                 >
                   <ArrowUpwardIcon sx={{ fontSize: 14 }} />
                 </IconButton>
@@ -216,7 +218,7 @@ export function SortableStopCard({
                   aria-label={`Move ${shipment.trackingId} down`}
                   disabled={index === totalCount - 1}
                   onClick={() => onMove(index, index + 1)}
-                  sx={{ p: 0.25, color: PALETTE.inkSecondary }}
+                  sx={{ p: 0.25, color: 'text.secondary' }}
                 >
                   <ArrowDownwardIcon sx={{ fontSize: 14 }} />
                 </IconButton>
@@ -238,7 +240,7 @@ export function SortableStopCard({
                   sx={{
                     display: { xs: 'inline-block', sm: 'none' },
                     fontFamily: MONO_FONT,
-                    color: PALETTE.inkMuted,
+                    color: 'text.disabled',
                   }}
                 >
                   #{stopNumber}
@@ -249,67 +251,28 @@ export function SortableStopCard({
                   sx={{
                     fontFamily: MONO_FONT,
                     fontWeight: 500,
-                    color: PALETTE.accent,
+                    color: 'primary.main',
                   }}
                 >
                   {shipment.trackingId}
                 </Typography>
 
-                <Typography variant="subtitle1" sx={{ color: PALETTE.inkPrimary }}>
-                  {shipment.recipientName}
-                </Typography>
+                <Typography variant="subtitle1">{shipment.recipientName}</Typography>
 
-                <Box
-                  sx={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 0.5,
-                    px: 0.875,
-                    py: 0.2,
-                    borderRadius: '4px',
-                    bgcolor: priorityTone.bg,
-                    border: `1px solid ${priorityTone.border}`,
-                  }}
-                >
-                  <Box
-                    aria-hidden="true"
-                    sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: priorityTone.dot }}
-                  />
-                  <Typography variant="caption" sx={{ fontSize: '0.7rem', color: priorityTone.text, fontWeight: 500 }}>
-                    {shipment.priority}
-                  </Typography>
-                </Box>
-
-                <Box
-                  sx={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 0.5,
-                    px: 0.875,
-                    py: 0.2,
-                    borderRadius: '4px',
-                    bgcolor: statusTone.bg,
-                    border: `1px solid ${statusTone.border}`,
-                  }}
-                >
-                  <Box
-                    aria-hidden="true"
-                    sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: statusTone.dot }}
-                  />
-                  <Typography variant="caption" sx={{ fontSize: '0.7rem', color: statusTone.text, fontWeight: 500 }}>
-                    {shipment.status}
-                  </Typography>
-                </Box>
+                <PriorityChip priority={shipment.priority} />
+                <StatusChip status={shipment.status} />
 
                 <Typography
                   variant="caption"
                   sx={{
                     fontFamily: MONO_FONT,
                     fontVariantNumeric: 'tabular-nums',
-                    color: PALETTE.inkSecondary,
+                    color: isDelivered ? 'success.main' : 'text.secondary',
                   }}
                 >
-                  COD {formatCurrency(shipment.codTotal)}
+                  {isDelivered
+                    ? `COD Collected (${formatCurrency(shipment.codTotal)})`
+                    : `COD ${formatCurrency(shipment.codTotal)}`}
                 </Typography>
               </Stack>
 
@@ -321,7 +284,6 @@ export function SortableStopCard({
             </Box>
           </Stack>
 
-          {/* Right: Manifest toggle + Deliver / Fail */}
           <Stack
             direction="row"
             spacing={1}
@@ -346,33 +308,45 @@ export function SortableStopCard({
               onClick={() => setExpanded((prev) => !prev)}
               sx={{
                 height: 32,
-                color: PALETTE.inkSecondary,
-                '&:hover': { bgcolor: PALETTE.raised, color: PALETTE.inkPrimary },
+                color: 'text.secondary',
+                '&:hover': { bgcolor: 'surface.raised', color: 'text.primary' },
               }}
             >
               Manifest ({shipment.items.length})
             </Button>
 
-            <Button
-              size="small"
-              variant="contained"
-              color="success"
+            <Chip
+              clickable
               disabled={isDelivered}
+              color="success"
+              variant={isDelivered ? 'outlined' : 'filled'}
+              icon={<CheckCircleOutlineIcon sx={{ fontSize: 16 }} />}
+              label={isDelivered ? 'Delivered' : 'Deliver'}
               onClick={() => onDeliver(shipment.id)}
-              sx={{ height: 32, px: 1.75 }}
-            >
-              {isDelivered ? 'Delivered ✓' : 'Deliver'}
-            </Button>
+              sx={{
+                height: 32,
+                px: 0.5,
+                borderRadius: '8px',
+                fontSize: '0.8125rem',
+                fontWeight: 500,
+              }}
+            />
 
-            <Button
-              size="small"
-              variant="outlined"
+            <Chip
+              clickable
               color="error"
-              onClick={() => onOpenFailureDialog(shipment)}
-              sx={{ height: 32, px: 1.5 }}
-            >
-              Fail
-            </Button>
+              variant={shipment.status === 'Failed' ? 'filled' : 'outlined'}
+              icon={<ErrorOutlineIcon sx={{ fontSize: 16 }} />}
+              label="Fail"
+              onClick={() => onOpenFailureDialog(shipment.id)}
+              sx={{
+                height: 32,
+                px: 0.5,
+                borderRadius: '8px',
+                fontSize: '0.8125rem',
+                fontWeight: 500,
+              }}
+            />
           </Stack>
         </Stack>
 
@@ -390,7 +364,8 @@ export function SortableStopCard({
           <Divider sx={{ my: 2 }} />
           <TableContainer
             sx={{
-              border: `1px solid ${PALETTE.hairline}`,
+              border: 1,
+              borderColor: 'divider',
               borderRadius: '8px',
             }}
           >
@@ -399,17 +374,17 @@ export function SortableStopCard({
               aria-label={`Manifest for ${shipment.trackingId}`}
             >
               <TableHead>
-                <TableRow sx={{ bgcolor: PALETTE.raised }}>
-                  <TableCell sx={{ fontWeight: 500, color: PALETTE.inkSecondary }}>
+                <TableRow sx={{ bgcolor: 'surface.raised' }}>
+                  <TableCell sx={{ fontWeight: 500, color: 'text.secondary' }}>
                     Product Title
                   </TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 500, color: PALETTE.inkSecondary }}>
+                  <TableCell align="right" sx={{ fontWeight: 500, color: 'text.secondary' }}>
                     Qty
                   </TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 500, color: PALETTE.inkSecondary }}>
+                  <TableCell align="right" sx={{ fontWeight: 500, color: 'text.secondary' }}>
                     Unit Price
                   </TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 500, color: PALETTE.inkSecondary }}>
+                  <TableCell align="right" sx={{ fontWeight: 500, color: 'text.secondary' }}>
                     Subtotal
                   </TableCell>
                 </TableRow>
@@ -436,4 +411,4 @@ export function SortableStopCard({
       </Card>
     </Box>
   );
-}
+});

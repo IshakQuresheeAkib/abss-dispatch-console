@@ -1,5 +1,6 @@
+import { memo } from 'react';
 import { Box, Paper, Stack, Typography } from '@mui/material';
-import { MONO_FONT, PALETTE } from '../../theme';
+import { EASING_CURVE, MONO_FONT } from '../../theme';
 import type { DriverKpis } from '../../types/shipment';
 import { formatCurrency } from '../../utils/shipmentStyles';
 
@@ -7,7 +8,9 @@ export interface RouteKpiCardsProps {
   kpis: DriverKpis;
 }
 
-export function RouteKpiCards({ kpis }: RouteKpiCardsProps) {
+export const RouteKpiCards = memo(function RouteKpiCards({
+  kpis,
+}: RouteKpiCardsProps) {
   const completionPct =
     kpis.assignedCount > 0
       ? Math.round((kpis.completedCount / kpis.assignedCount) * 100)
@@ -44,7 +47,6 @@ export function RouteKpiCards({ kpis }: RouteKpiCardsProps) {
               fontFamily: MONO_FONT,
               fontWeight: 500,
               fontVariantNumeric: 'tabular-nums',
-              color: PALETTE.inkPrimary,
             }}
           >
             {kpis.assignedCount}
@@ -75,7 +77,7 @@ export function RouteKpiCards({ kpis }: RouteKpiCardsProps) {
             sx={{
               fontFamily: MONO_FONT,
               fontVariantNumeric: 'tabular-nums',
-              color: PALETTE.inkMuted,
+              color: 'text.disabled',
             }}
           >
             {completionPct}%
@@ -88,7 +90,6 @@ export function RouteKpiCards({ kpis }: RouteKpiCardsProps) {
               fontFamily: MONO_FONT,
               fontWeight: 500,
               fontVariantNumeric: 'tabular-nums',
-              color: PALETTE.inkPrimary,
             }}
           >
             {kpis.completedCount} / {kpis.assignedCount}
@@ -99,7 +100,7 @@ export function RouteKpiCards({ kpis }: RouteKpiCardsProps) {
               height: 4,
               width: '100%',
               borderRadius: '2px',
-              bgcolor: PALETTE.raised,
+              bgcolor: 'surface.raised',
               overflow: 'hidden',
             }}
           >
@@ -107,9 +108,9 @@ export function RouteKpiCards({ kpis }: RouteKpiCardsProps) {
               sx={{
                 height: '100%',
                 width: `${completionPct}%`,
-                bgcolor: PALETTE.delivered,
+                bgcolor: 'success.main',
                 borderRadius: '2px',
-                transition: 'width 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                transition: `width 260ms ${EASING_CURVE}`,
               }}
             />
           </Box>
@@ -137,7 +138,7 @@ export function RouteKpiCards({ kpis }: RouteKpiCardsProps) {
               fontFamily: MONO_FONT,
               fontWeight: 500,
               fontVariantNumeric: 'tabular-nums',
-              color: kpis.remainingCod > 0 ? PALETTE.accent : PALETTE.delivered,
+              color: kpis.remainingCod > 0 ? 'primary.main' : 'success.main',
             }}
           >
             {formatCurrency(kpis.remainingCod)}
@@ -149,4 +150,4 @@ export function RouteKpiCards({ kpis }: RouteKpiCardsProps) {
       </Paper>
     </Box>
   );
-}
+});

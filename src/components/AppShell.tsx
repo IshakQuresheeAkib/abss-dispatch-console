@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from 'react';
+import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import LogoutIcon from '@mui/icons-material/Logout';
 import {
   AppBar,
   Box,
   Button,
+  Chip,
   Container,
   Stack,
   Toolbar,
@@ -11,7 +13,7 @@ import {
 } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { MONO_FONT, PALETTE } from '../theme';
+import { MONO_FONT } from '../theme';
 
 export interface AppShellProps {
   title: string;
@@ -26,24 +28,15 @@ export function BrandMark() {
         width: 28,
         height: 28,
         borderRadius: '6px',
-        bgcolor: PALETTE.accent,
-        color: '#FFFFFF',
+        bgcolor: 'primary.main',
+        color: 'primary.contrastText',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         flexShrink: 0,
       }}
     >
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-        <circle cx="4" cy="4" r="2" fill="currentColor" />
-        <circle cx="12" cy="12" r="2" fill="currentColor" />
-        <path
-          d="M6 4H10.5C11.3284 4 12 4.67157 12 5.5V10"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-        />
-      </svg>
+      <LocalShippingOutlinedIcon sx={{ fontSize: 17 }} />
     </Box>
   );
 }
@@ -79,10 +72,11 @@ export function AppShell({ title, children }: AppShellProps) {
         position="sticky"
         elevation={0}
         sx={{
-          bgcolor: PALETTE.surface,
-          color: PALETTE.inkPrimary,
+          bgcolor: 'background.paper',
+          color: 'text.primary',
           border: 'none',
-          borderBottom: `1px solid ${PALETTE.hairline}`,
+          borderBottom: 1,
+          borderColor: 'divider',
         }}
       >
         <Container maxWidth="xl" disableGutters sx={{ px: { xs: 2, sm: 3 } }}>
@@ -104,7 +98,7 @@ export function AppShell({ title, children }: AppShellProps) {
                 sx={{
                   fontWeight: 600,
                   fontSize: '0.975rem',
-                  color: PALETTE.inkPrimary,
+                  color: 'text.primary',
                 }}
               >
                 {title}
@@ -118,47 +112,39 @@ export function AppShell({ title, children }: AppShellProps) {
                 alignItems="center"
                 sx={{ flexShrink: 0 }}
               >
-                <Box
+                <Chip
+                  size="small"
+                  variant="outlined"
+                  icon={
+                    <Box
+                      component="span"
+                      aria-hidden="true"
+                      sx={{
+                        width: 6,
+                        height: 6,
+                        borderRadius: '50%',
+                        bgcolor:
+                          user.role === 'admin' ? 'primary.main' : 'success.main',
+                        ml: 1,
+                      }}
+                    />
+                  }
+                  label={roleLabel}
                   sx={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 0.75,
-                    px: 1.25,
-                    py: 0.5,
-                    borderRadius: '6px',
-                    bgcolor: PALETTE.raised,
-                    border: `1px solid ${PALETTE.hairline}`,
+                    display: { xs: 'none', sm: 'inline-flex' },
+                    height: 26,
+                    bgcolor: 'surface.raised',
+                    borderColor: 'divider',
+                    color: 'text.primary',
+                    fontSize: '0.75rem',
                   }}
-                >
-                  <Box
-                    aria-hidden="true"
-                    sx={{
-                      width: 6,
-                      height: 6,
-                      borderRadius: '50%',
-                      bgcolor:
-                        user.role === 'admin'
-                          ? PALETTE.accent
-                          : PALETTE.delivered,
-                    }}
-                  />
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      fontWeight: 500,
-                      color: PALETTE.inkPrimary,
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {roleLabel}
-                  </Typography>
-                </Box>
+                />
 
                 <Typography
                   variant="caption"
                   sx={{
                     fontFamily: MONO_FONT,
-                    color: PALETTE.inkSecondary,
+                    color: 'text.secondary',
                     display: { xs: 'none', md: 'block' },
                   }}
                 >
@@ -176,7 +162,7 @@ export function AppShell({ title, children }: AppShellProps) {
                     height: 32,
                     px: 1.5,
                     fontSize: '0.8125rem',
-                    color: PALETTE.inkPrimary,
+                    color: 'text.primary',
                   }}
                 >
                   Logout
