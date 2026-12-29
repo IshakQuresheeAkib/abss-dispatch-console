@@ -1,7 +1,23 @@
 import { createTheme } from '@mui/material/styles';
 
 export const MONO_FONT = "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
-export const EASING_CURVE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+export const MOTION = {
+  easeOut: 'cubic-bezier(0.23, 1, 0.32, 1)',
+  easeInOut: 'cubic-bezier(0.77, 0, 0.175, 1)',
+  easeDrawer: 'cubic-bezier(0.32, 0.72, 0, 1)',
+  duration: {
+    press: 160,
+    fast: 140,
+    ui: 200,
+    modalEnter: 220,
+    modalExit: 160,
+    collapseEnter: 220,
+    collapseExit: 160,
+  },
+} as const;
+
+export const EASING_CURVE = MOTION.easeOut;
 
 declare module '@mui/material/styles' {
   interface Palette {
@@ -150,10 +166,34 @@ export const theme = createTheme({
   components: {
     MuiCssBaseline: {
       styleOverrides: {
+        ':root': {
+          '--ease-out': MOTION.easeOut,
+          '--ease-in-out': MOTION.easeInOut,
+          '--ease-drawer': MOTION.easeDrawer,
+        },
         body: {
           backgroundColor: COLORS.canvas,
           color: COLORS.inkPrimary,
           WebkitFontSmoothing: 'antialiased',
+        },
+        '@keyframes df-enter-subtle': {
+          from: {
+            opacity: 0,
+            transform: 'translateY(6px)',
+          },
+          to: {
+            opacity: 1,
+            transform: 'translateY(0)',
+          },
+        },
+        '@keyframes df-fade-only': {
+          from: { opacity: 0 },
+          to: { opacity: 1 },
+        },
+        '@media (prefers-reduced-motion: reduce)': {
+          '*, *::before, *::after': {
+            scrollBehavior: 'auto !important',
+          },
         },
       },
     },
@@ -187,16 +227,38 @@ export const theme = createTheme({
       styleOverrides: {
         root: {
           borderRadius: 8,
-          transition: `background-color 150ms ${EASING_CURVE}, border-color 150ms ${EASING_CURVE}, color 150ms ${EASING_CURVE}, transform 120ms ${EASING_CURVE}`,
-          '&:active': {
-            transform: 'scale(0.985)',
+          transition: `background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform ${MOTION.duration.press}ms ${MOTION.easeOut}`,
+          '&:active:not(:disabled)': {
+            transform: 'scale(0.97)',
+          },
+          '@media (prefers-reduced-motion: reduce)': {
+            '&:active:not(:disabled)': {
+              transform: 'none',
+            },
           },
         },
         outlined: {
           borderColor: COLORS.hairlineStrong,
-          '&:hover': {
-            borderColor: COLORS.inkPrimary,
-            backgroundColor: COLORS.raised,
+          '@media (hover: hover) and (pointer: fine)': {
+            '&:hover': {
+              borderColor: COLORS.inkPrimary,
+              backgroundColor: COLORS.raised,
+            },
+          },
+        },
+      },
+    },
+    MuiIconButton: {
+      styleOverrides: {
+        root: {
+          transition: `background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform ${MOTION.duration.press}ms ${MOTION.easeOut}`,
+          '&:active:not(:disabled)': {
+            transform: 'scale(0.95)',
+          },
+          '@media (prefers-reduced-motion: reduce)': {
+            '&:active:not(:disabled)': {
+              transform: 'none',
+            },
           },
         },
       },
@@ -208,9 +270,12 @@ export const theme = createTheme({
           backgroundColor: COLORS.paper,
           '& .MuiOutlinedInput-notchedOutline': {
             borderColor: COLORS.hairlineStrong,
+            transition: 'border-color 150ms ease',
           },
-          '&:hover .MuiOutlinedInput-notchedOutline': {
-            borderColor: COLORS.inkSecondary,
+          '@media (hover: hover) and (pointer: fine)': {
+            '&:hover .MuiOutlinedInput-notchedOutline': {
+              borderColor: COLORS.inkSecondary,
+            },
           },
         },
       },
@@ -220,6 +285,15 @@ export const theme = createTheme({
         root: {
           borderRadius: 6,
           fontWeight: 500,
+          transition: `background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform ${MOTION.duration.press}ms ${MOTION.easeOut}`,
+          '&.MuiChip-clickable:active:not(.Mui-disabled)': {
+            transform: 'scale(0.97)',
+          },
+          '@media (prefers-reduced-motion: reduce)': {
+            '&.MuiChip-clickable:active:not(.Mui-disabled)': {
+              transform: 'none',
+            },
+          },
         },
       },
     },
@@ -230,20 +304,75 @@ export const theme = createTheme({
         },
       },
     },
+    MuiCollapse: {
+      defaultProps: {
+        timeout: {
+          enter: MOTION.duration.collapseEnter,
+          exit: MOTION.duration.collapseExit,
+        },
+        easing: {
+          enter: MOTION.easeOut,
+          exit: MOTION.easeOut,
+        },
+      },
+    },
     MuiDialog: {
+      defaultProps: {
+        transitionDuration: {
+          enter: MOTION.duration.modalEnter,
+          exit: MOTION.duration.modalExit,
+        },
+      },
       styleOverrides: {
         paper: {
           backgroundColor: COLORS.paper,
           borderRadius: 14,
           boxShadow: '0 16px 40px rgba(24, 23, 21, 0.16)',
+          transformOrigin: 'center',
+          transition: `transform ${MOTION.duration.modalEnter}ms ${MOTION.easeOut}, opacity ${MOTION.duration.modalEnter}ms ${MOTION.easeOut}`,
+          '@starting-style': {
+            opacity: 0,
+            transform: 'scale(0.96)',
+          },
+          '@media (prefers-reduced-motion: reduce)': {
+            transition: 'opacity 160ms ease',
+            '@starting-style': {
+              opacity: 0,
+              transform: 'none',
+            },
+          },
         },
       },
     },
     MuiMenu: {
+      defaultProps: {
+        transitionDuration: {
+          enter: 180,
+          exit: 120,
+        },
+      },
       styleOverrides: {
         paper: {
           borderRadius: 8,
           boxShadow: '0 8px 24px rgba(24, 23, 21, 0.12)',
+          transitionTimingFunction: `${MOTION.easeOut} !important`,
+          '@starting-style': {
+            opacity: 0,
+            transform: 'scale(0.95)',
+          },
+          '@media (prefers-reduced-motion: reduce)': {
+            '@starting-style': {
+              opacity: 0,
+              transform: 'none',
+            },
+          },
+        },
+      },
+    },
+    MuiMenuItem: {
+      styleOverrides: {
+        root: {
+          transition: 'background-color 120ms ease',
         },
       },
     },
@@ -257,6 +386,18 @@ export const theme = createTheme({
       },
     },
     MuiTooltip: {
+      defaultProps: {
+        enterDelay: 350,
+        enterNextDelay: 0,
+        slotProps: {
+          transition: {
+            timeout: {
+              enter: MOTION.duration.fast,
+              exit: 100,
+            },
+          },
+        },
+      },
       styleOverrides: {
         tooltip: {
           backgroundColor: COLORS.inkPrimary,
@@ -264,6 +405,17 @@ export const theme = createTheme({
           fontSize: '0.75rem',
           borderRadius: 6,
           padding: '6px 10px',
+          transitionTimingFunction: `${MOTION.easeOut} !important`,
+          '@starting-style': {
+            opacity: 0,
+            transform: 'scale(0.97)',
+          },
+          '@media (prefers-reduced-motion: reduce)': {
+            '@starting-style': {
+              opacity: 0,
+              transform: 'none',
+            },
+          },
         },
         arrow: {
           color: COLORS.inkPrimary,

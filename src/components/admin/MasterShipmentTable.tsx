@@ -1,6 +1,5 @@
 import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
-import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import SearchIcon from '@mui/icons-material/Search';
 import {
@@ -38,7 +37,7 @@ import {
   updateShipmentPriority,
   updateShipmentStatus,
 } from '../../store/shipmentsSlice';
-import { MONO_FONT } from '../../theme';
+import { MONO_FONT, MOTION } from '../../theme';
 import type {
   Shipment,
   ShipmentPriority,
@@ -197,8 +196,10 @@ const ShipmentTableRow = memo(function ShipmentTableRow({
         minWidth: 156,
         maxWidth: 210,
         bgcolor: statusTone.bg,
+        transition: 'background-color 160ms ease',
         '& .MuiOutlinedInput-notchedOutline': {
           borderColor: statusTone.border,
+          transition: 'border-color 160ms ease',
         },
         '& .MuiSelect-select': {
           py: 0.5,
@@ -224,11 +225,17 @@ const ShipmentTableRow = memo(function ShipmentTableRow({
       <TableRow
         hover
         sx={{
-          '&:hover': {
-            bgcolor: 'surface.hover',
+          transition: 'background-color 120ms ease',
+          '& th[data-sticky="true"], & td[data-sticky="true"]': {
+            transition: 'background-color 120ms ease',
           },
-          '&:hover th[data-sticky="true"], &:hover td[data-sticky="true"]': {
-            bgcolor: 'surface.hover',
+          '@media (hover: hover) and (pointer: fine)': {
+            '&:hover': {
+              bgcolor: 'surface.hover',
+            },
+            '&:hover th[data-sticky="true"], &:hover td[data-sticky="true"]': {
+              bgcolor: 'surface.hover',
+            },
           },
         }}
       >
@@ -241,11 +248,16 @@ const ShipmentTableRow = memo(function ShipmentTableRow({
               onClick={() => onToggleExpand(shipment.id)}
               sx={{ p: 0.25, color: 'text.secondary' }}
             >
-              {expanded ? (
-                <KeyboardArrowUpIcon sx={{ fontSize: 18 }} />
-              ) : (
-                <KeyboardArrowDownIcon sx={{ fontSize: 18 }} />
-              )}
+              <KeyboardArrowDownIcon
+                sx={{
+                  fontSize: 18,
+                  transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                  transition: `transform 180ms ${MOTION.easeOut}`,
+                  '@media (prefers-reduced-motion: reduce)': {
+                    transition: 'none',
+                  },
+                }}
+              />
             </IconButton>
             <Typography
               variant="body2"
@@ -339,8 +351,10 @@ const ShipmentTableRow = memo(function ShipmentTableRow({
             sx={{
               minWidth: 112,
               bgcolor: priorityTone.bg,
+              transition: 'background-color 160ms ease',
               '& .MuiOutlinedInput-notchedOutline': {
                 borderColor: priorityTone.border,
+                transition: 'border-color 160ms ease',
               },
               '& .MuiSelect-select': {
                 py: 0.5,

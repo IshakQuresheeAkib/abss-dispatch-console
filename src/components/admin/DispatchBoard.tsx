@@ -1,6 +1,7 @@
 import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import {
   closestCenter,
+  defaultDropAnimationSideEffects,
   DndContext,
   DragOverlay,
   KeyboardSensor,
@@ -14,6 +15,7 @@ import {
   type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
+  type DropAnimation,
 } from '@dnd-kit/core';
 import {
   arrayMove,
@@ -47,7 +49,7 @@ import {
   reorderDriverRoute,
   unassignShipment,
 } from '../../store/shipmentsSlice';
-import { EASING_CURVE, MONO_FONT } from '../../theme';
+import { MONO_FONT, MOTION } from '../../theme';
 import type { Shipment } from '../../types/shipment';
 import { formatCurrency } from '../../utils/shipmentStyles';
 import { PriorityChip, StatusChip } from '../ShipmentChips';
@@ -78,11 +80,24 @@ const boardCollisionDetection: CollisionDetection = (args) => {
   return closestCenter(args);
 };
 
+const DROP_ANIMATION: DropAnimation = {
+  duration: 200,
+  easing: MOTION.easeOut,
+  sideEffects: defaultDropAnimationSideEffects({
+    styles: {
+      active: {
+        opacity: '0.45',
+      },
+    },
+  }),
+};
+
 interface DispatchCardContentProps {
   shipment: Shipment;
   variant: 'unassigned' | 'driver';
   sequenceIndex?: number;
   isDragging?: boolean;
+  isOverlay?: boolean;
   onQuickAction?: (shipmentId: string) => void;
   dragHandleProps?: Record<string, unknown>;
 }
@@ -92,6 +107,7 @@ const DispatchCardContent = memo(function DispatchCardContent({
   variant,
   sequenceIndex,
   isDragging = false,
+  isOverlay = false,
   onQuickAction,
   dragHandleProps,
 }: DispatchCardContentProps) {
@@ -104,11 +120,34 @@ const DispatchCardContent = memo(function DispatchCardContent({
         borderRadius: '8px',
         bgcolor: 'background.paper',
         opacity: isDragging ? 0.4 : 1,
-        borderColor: 'divider',
-        transition: `border-color 150ms ${EASING_CURVE}, background-color 150ms ${EASING_CURVE}`,
-        '&:hover': {
-          borderColor: 'border.strong',
-          bgcolor: 'surface.hover',
+        borderColor: isOverlay ? 'primary.main' : 'divider',
+        boxShadow: isOverlay
+          ? '0 14px 32px rgba(24, 23, 21, 0.16)'
+          : 'none',
+        transform: isOverlay ? 'scale(1.015)' : undefined,
+        transition: isOverlay
+          ? `box-shadow 180ms ${MOTION.easeOut}, transform 180ms ${MOTION.easeOut}`
+          : `border-color 150ms ease, background-color 150ms ease, opacity 160ms ${MOTION.easeOut}, transform 180ms ${MOTION.easeOut}`,
+        ...(!isOverlay && !isDragging
+          ? {
+              '@starting-style': {
+                opacity: 0,
+                transform: 'translateY(4px)',
+              },
+              '@media (prefers-reduced-motion: reduce)': {
+                transition: 'border-color 150ms ease, background-color 150ms ease, opacity 140ms ease',
+                '@starting-style': {
+                  opacity: 0,
+                  transform: 'none',
+                },
+              },
+            }
+          : {}),
+        '@media (hover: hover) and (pointer: fine)': {
+          '&:hover': {
+            borderColor: isOverlay ? 'primary.main' : 'border.strong',
+            bgcolor: 'surface.hover',
+          },
         },
       }}
     >
@@ -213,9 +252,11 @@ const DispatchCardContent = memo(function DispatchCardContent({
                   color: variant === 'unassigned' ? 'text.primary' : 'text.secondary',
                   border: 1,
                   borderColor: 'divider',
-                  '&:hover': {
-                    bgcolor: 'surface.raised',
-                    borderColor: 'border.strong',
+                  '@media (hover: hover) and (pointer: fine)': {
+                    '&:hover': {
+                      bgcolor: 'surface.raised',
+                      borderColor: 'border.strong',
+                    },
                   },
                 }}
               >
@@ -344,7 +385,7 @@ function DroppableColumn({
           : 'background.paper',
         border: isCrossContainerOver ? '1.5px dashed' : '1px solid',
         borderColor: isCrossContainerOver ? 'primary.main' : 'divider',
-        transition: `background-color 150ms ${EASING_CURVE}, border-color 150ms ${EASING_CURVE}`,
+        transition: `background-color 160ms ${MOTION.easeOut}, border-color 160ms ${MOTION.easeOut}`,
       }}
     >
       <Stack
@@ -603,11 +644,12 @@ export function DispatchBoard() {
         </DroppableColumn>
       </Box>
 
-      <DragOverlay>
+      <DragOverlay dropAnimation={DROP_ANIMATION}>
         {activeShipment ? (
           <DispatchCardContent
             shipment={activeShipment}
             variant={activeShipment.assignedDriverId ? 'driver' : 'unassigned'}
+            isOverlay
           />
         ) : null}
       </DragOverlay>

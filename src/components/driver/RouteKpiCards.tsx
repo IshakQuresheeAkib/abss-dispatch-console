@@ -1,12 +1,25 @@
 import { memo } from 'react';
 import { Box, Paper, Stack, Typography } from '@mui/material';
-import { EASING_CURVE, MONO_FONT } from '../../theme';
+import { MONO_FONT, MOTION } from '../../theme';
 import type { DriverKpis } from '../../types/shipment';
 import { formatCurrency } from '../../utils/shipmentStyles';
 
 export interface RouteKpiCardsProps {
   kpis: DriverKpis;
 }
+
+const kpiCardEntranceSx = (delayMs: number) => ({
+  p: 2.5,
+  borderRadius: '12px',
+  display: 'flex',
+  flexDirection: 'column' as const,
+  justifyContent: 'space-between',
+  gap: 1.5,
+  animation: `df-enter-subtle 240ms ${MOTION.easeOut} ${delayMs}ms both`,
+  '@media (prefers-reduced-motion: reduce)': {
+    animation: `df-fade-only 160ms ease both`,
+  },
+});
 
 export const RouteKpiCards = memo(function RouteKpiCards({
   kpis,
@@ -26,17 +39,7 @@ export const RouteKpiCards = memo(function RouteKpiCards({
         gap: 2,
       }}
     >
-      <Paper
-        data-testid="kpi-assigned-stops"
-        sx={{
-          p: 2.5,
-          borderRadius: '12px',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          gap: 1.5,
-        }}
-      >
+      <Paper data-testid="kpi-assigned-stops" sx={kpiCardEntranceSx(0)}>
         <Typography variant="body2" color="text.secondary">
           Assigned Stops
         </Typography>
@@ -57,17 +60,7 @@ export const RouteKpiCards = memo(function RouteKpiCards({
         </Stack>
       </Paper>
 
-      <Paper
-        data-testid="kpi-completed-deliveries"
-        sx={{
-          p: 2.5,
-          borderRadius: '12px',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          gap: 1.5,
-        }}
-      >
+      <Paper data-testid="kpi-completed-deliveries" sx={kpiCardEntranceSx(40)}>
         <Stack direction="row" justifyContent="space-between" alignItems="baseline">
           <Typography variant="body2" color="text.secondary">
             Completed Deliveries
@@ -107,27 +100,22 @@ export const RouteKpiCards = memo(function RouteKpiCards({
             <Box
               sx={{
                 height: '100%',
-                width: `${completionPct}%`,
+                width: '100%',
                 bgcolor: 'success.main',
                 borderRadius: '2px',
-                transition: `width 260ms ${EASING_CURVE}`,
+                transformOrigin: 'left center',
+                transform: `scaleX(${completionPct / 100})`,
+                transition: `transform 280ms ${MOTION.easeOut}`,
+                '@media (prefers-reduced-motion: reduce)': {
+                  transition: 'none',
+                },
               }}
             />
           </Box>
         </Stack>
       </Paper>
 
-      <Paper
-        data-testid="kpi-remaining-cod"
-        sx={{
-          p: 2.5,
-          borderRadius: '12px',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          gap: 1.5,
-        }}
-      >
+      <Paper data-testid="kpi-remaining-cod" sx={kpiCardEntranceSx(80)}>
         <Typography variant="body2" color="text.secondary">
           Remaining COD Cash
         </Typography>
@@ -139,6 +127,7 @@ export const RouteKpiCards = memo(function RouteKpiCards({
               fontWeight: 500,
               fontVariantNumeric: 'tabular-nums',
               color: kpis.remainingCod > 0 ? 'primary.main' : 'success.main',
+              transition: 'color 200ms ease',
             }}
           >
             {formatCurrency(kpis.remainingCod)}

@@ -7,7 +7,6 @@ import CheckIcon from '@mui/icons-material/Check';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
-import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import {
   Alert,
@@ -28,7 +27,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { EASING_CURVE, MONO_FONT } from '../../theme';
+import { MONO_FONT, MOTION } from '../../theme';
 import type { Shipment } from '../../types/shipment';
 import { formatCurrency } from '../../utils/shipmentStyles';
 import { PriorityChip, StatusChip } from '../ShipmentChips';
@@ -134,6 +133,7 @@ export const SortableStopCard = memo(function SortableStopCard({
             fontWeight: 500,
             zIndex: 1,
             flexShrink: 0,
+            transition: `background-color 200ms ${MOTION.easeOut}, border-color 200ms ${MOTION.easeOut}, color 200ms ${MOTION.easeOut}`,
           }}
         >
           {isDelivered ? <CheckIcon sx={{ fontSize: 15 }} /> : stopNumber}
@@ -165,9 +165,9 @@ export const SortableStopCard = memo(function SortableStopCard({
               ? 'rgba(21, 128, 61, 0.24)'
               : 'divider',
           boxShadow: isDragging
-            ? '0 8px 24px rgba(24, 23, 21, 0.12)'
+            ? '0 12px 28px rgba(24, 23, 21, 0.14)'
             : '0 1px 2px rgba(24, 23, 21, 0.03)',
-          transition: `border-color 150ms ${EASING_CURVE}, box-shadow 150ms ${EASING_CURVE}, background-color 150ms ${EASING_CURVE}`,
+          transition: `border-color 160ms ease, box-shadow 180ms ${MOTION.easeOut}, background-color 180ms ease, opacity 160ms ease`,
         }}
       >
         <Stack
@@ -298,18 +298,25 @@ export const SortableStopCard = memo(function SortableStopCard({
               variant="text"
               color="secondary"
               endIcon={
-                expanded ? (
-                  <ExpandLessIcon sx={{ fontSize: 16 }} />
-                ) : (
-                  <ExpandMoreIcon sx={{ fontSize: 16 }} />
-                )
+                <ExpandMoreIcon
+                  sx={{
+                    fontSize: 16,
+                    transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
+                    transition: `transform 180ms ${MOTION.easeOut}`,
+                    '@media (prefers-reduced-motion: reduce)': {
+                      transition: 'none',
+                    },
+                  }}
+                />
               }
               aria-expanded={expanded}
               onClick={() => setExpanded((prev) => !prev)}
               sx={{
                 height: 32,
                 color: 'text.secondary',
-                '&:hover': { bgcolor: 'surface.raised', color: 'text.primary' },
+                '@media (hover: hover) and (pointer: fine)': {
+                  '&:hover': { bgcolor: 'surface.raised', color: 'text.primary' },
+                },
               }}
             >
               Manifest ({shipment.items.length})
@@ -354,7 +361,23 @@ export const SortableStopCard = memo(function SortableStopCard({
           <Alert
             severity="error"
             variant="outlined"
-            sx={{ mt: 1.5, py: 0.25, alignItems: 'center' }}
+            sx={{
+              mt: 1.5,
+              py: 0.25,
+              alignItems: 'center',
+              transition: `opacity 180ms ${MOTION.easeOut}, transform 180ms ${MOTION.easeOut}`,
+              '@starting-style': {
+                opacity: 0,
+                transform: 'translateY(-4px)',
+              },
+              '@media (prefers-reduced-motion: reduce)': {
+                transition: 'opacity 140ms ease',
+                '@starting-style': {
+                  opacity: 0,
+                  transform: 'none',
+                },
+              },
+            }}
           >
             Failure note: {shipment.driverNote}
           </Alert>

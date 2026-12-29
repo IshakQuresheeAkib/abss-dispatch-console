@@ -14,7 +14,7 @@ import { Navigate } from 'react-router-dom';
 import { BrandMark } from '../components/AppShell';
 import { DEMO_ACCOUNTS, isFirebaseConfigured } from '../config/firebase';
 import { useAuth } from '../context/AuthContext';
-import { MONO_FONT } from '../theme';
+import { MONO_FONT, MOTION } from '../theme';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -118,6 +118,18 @@ export function LoginPage() {
           borderRadius: '14px',
           bgcolor: 'background.paper',
           boxShadow: '0 2px 10px rgba(24, 23, 21, 0.05)',
+          transition: `opacity 260ms ${MOTION.easeOut}, transform 260ms ${MOTION.easeOut}`,
+          '@starting-style': {
+            opacity: 0,
+            transform: 'translateY(8px) scale(0.985)',
+          },
+          '@media (prefers-reduced-motion: reduce)': {
+            transition: 'opacity 160ms ease',
+            '@starting-style': {
+              opacity: 0,
+              transform: 'none',
+            },
+          },
         }}
       >
         <Stack spacing={3}>
@@ -145,7 +157,24 @@ export function LoginPage() {
           )}
 
           {error && (
-            <Alert severity="error" onClose={clearError}>
+            <Alert
+              severity="error"
+              onClose={clearError}
+              sx={{
+                transition: `opacity 180ms ${MOTION.easeOut}, transform 180ms ${MOTION.easeOut}`,
+                '@starting-style': {
+                  opacity: 0,
+                  transform: 'translateY(-4px)',
+                },
+                '@media (prefers-reduced-motion: reduce)': {
+                  transition: 'opacity 140ms ease',
+                  '@starting-style': {
+                    opacity: 0,
+                    transform: 'none',
+                  },
+                },
+              }}
+            >
               {error}
             </Alert>
           )}
