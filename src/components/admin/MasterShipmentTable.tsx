@@ -71,11 +71,12 @@ const STICKY_LEFT_HEADER_SX = {
 const STICKY_LEFT_BODY_SX = {
   position: 'sticky' as const,
   left: 0,
-  zIndex: 2,
+  zIndex: 3,
   bgcolor: PALETTE.surface,
   boxShadow: '2px 0 8px -4px rgba(24, 23, 21, 0.14)',
   whiteSpace: 'nowrap' as const,
   minWidth: 116,
+  backgroundClip: 'padding-box',
 };
 
 const STICKY_RIGHT_HEADER_SX = {
@@ -94,11 +95,12 @@ const STICKY_RIGHT_HEADER_SX = {
 const STICKY_RIGHT_BODY_SX = {
   position: 'sticky' as const,
   right: 0,
-  zIndex: 2,
+  zIndex: 3,
   bgcolor: PALETTE.surface,
   boxShadow: '-2px 0 8px -4px rgba(24, 23, 21, 0.14)',
   whiteSpace: 'nowrap' as const,
   minWidth: 112,
+  backgroundClip: 'padding-box',
 };
 
 const HEADER_CELL_SX = {
@@ -227,7 +229,7 @@ export function MasterShipmentTable() {
                   ),
                 },
               }}
-              sx={{ minWidth: { xs: '100%', sm: 260 }, flexGrow: { sm: 1, lg: 0 } }}
+              sx={{ minWidth: { xs: '100%', sm: 296 }, flexGrow: { sm: 1, lg: 0 } }}
             />
 
             <FormControl size="small" sx={{ minWidth: 160 }}>
