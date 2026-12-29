@@ -1,15 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
 import {
   Button,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  Stack,
+  Divider,
   TextField,
   Typography,
 } from '@mui/material';
+import { PALETTE } from '../../theme';
 import type { Shipment } from '../../types/shipment';
 
 export interface FailureNoteDialogProps {
@@ -58,18 +58,18 @@ export function FailureNoteDialog({
       aria-labelledby="failure-note-dialog-title"
     >
       <form onSubmit={handleSubmit} noValidate>
-        <DialogTitle id="failure-note-dialog-title">
-          <Stack direction="row" spacing={1} alignItems="center">
-            <ReportProblemOutlinedIcon color="error" fontSize="small" />
-            <Typography variant="h6" component="span">
-              Report Failed Delivery ({shipment.trackingId})
-            </Typography>
-          </Stack>
+        <DialogTitle
+          id="failure-note-dialog-title"
+          sx={{ py: 2, px: 3, color: PALETTE.inkPrimary }}
+        >
+          Report Failed Delivery ({shipment.trackingId})
         </DialogTitle>
 
-        <DialogContent sx={{ pt: 1 }}>
+        <Divider />
+
+        <DialogContent sx={{ px: 3, py: 2.5 }}>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Recipient: <strong>{shipment.recipientName}</strong> — {shipment.streetAddress}
+            {shipment.recipientName} — {shipment.streetAddress}
           </Typography>
           <TextField
             autoFocus
@@ -77,7 +77,7 @@ export function FailureNoteDialog({
             multiline
             minRows={3}
             label="Reason for delivery failure"
-            placeholder="e.g., Customer unavailable, gate locked..."
+            placeholder="Customer unavailable, gate locked, incorrect address"
             value={note}
             onChange={(event) => {
               setNote(event.target.value);
@@ -88,13 +88,13 @@ export function FailureNoteDialog({
             error={Boolean(validationError)}
             helperText={
               validationError ??
-              'This note will be saved to the shipment and visible to dispatch.'
+              'Saved to the shipment record and visible to dispatch'
             }
           />
         </DialogContent>
 
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={onClose} color="inherit">
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+          <Button onClick={onClose} color="secondary">
             Cancel
           </Button>
           <Button type="submit" variant="contained" color="error">

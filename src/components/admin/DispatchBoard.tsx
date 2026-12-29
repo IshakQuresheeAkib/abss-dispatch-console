@@ -15,12 +15,9 @@ import {
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
-import InboxOutlinedIcon from '@mui/icons-material/InboxOutlined';
-import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined';
 import {
   Box,
   Card,
-  Chip,
   IconButton,
   Paper,
   Stack,
@@ -38,36 +35,16 @@ import {
   assignShipmentToDriver,
   unassignShipment,
 } from '../../store/shipmentsSlice';
-import type { Shipment, ShipmentPriority, ShipmentStatus } from '../../types/shipment';
+import { EASING_CURVE, MONO_FONT, PALETTE } from '../../theme';
+import type { Shipment } from '../../types/shipment';
+import {
+  formatCurrency,
+  getPriorityTone,
+  getStatusTone,
+} from '../../utils/shipmentStyles';
 
 const UNASSIGNED_CONTAINER_ID = 'unassigned-pool';
 const DRIVER_CONTAINER_ID = 'driver-queue';
-
-function getPriorityColor(priority: ShipmentPriority): 'error' | 'warning' | 'default' {
-  switch (priority) {
-    case 'Express':
-      return 'error';
-    case 'Fragile':
-      return 'warning';
-    default:
-      return 'default';
-  }
-}
-
-function getStatusColor(
-  status: ShipmentStatus,
-): 'default' | 'info' | 'success' | 'error' {
-  switch (status) {
-    case 'Out for Delivery':
-      return 'info';
-    case 'Delivered':
-      return 'success';
-    case 'Failed':
-      return 'error';
-    default:
-      return 'default';
-  }
-}
 
 interface DispatchCardContentProps {
   shipment: Shipment;
@@ -85,50 +62,54 @@ function DispatchCardContent({
   dragHandleProps,
 }: DispatchCardContentProps) {
   const fullAddress = `${shipment.streetAddress}, ${shipment.city}, ${shipment.state} ${shipment.postalCode}`;
+  const priorityTone = getPriorityTone(shipment.priority);
+  const statusTone = getStatusTone(shipment.status);
 
   return (
     <Card
       sx={{
-        p: 1.25,
-        bgcolor: '#FFFFFF',
-        opacity: isDragging ? 0.45 : 1,
-        boxShadow: isDragging ? 'none' : '0 1px 2px rgba(15, 23, 42, 0.04)',
-        transition: 'border-color 150ms ease, box-shadow 150ms ease',
+        p: 1.5,
+        borderRadius: '8px',
+        bgcolor: PALETTE.surface,
+        opacity: isDragging ? 0.4 : 1,
+        borderColor: PALETTE.hairline,
+        transition: `border-color 150ms ${EASING_CURVE}, background-color 150ms ${EASING_CURVE}`,
         '&:hover': {
-          borderColor: 'rgba(15, 61, 110, 0.35)',
-          boxShadow: '0 2px 8px rgba(15, 23, 42, 0.08)',
+          borderColor: PALETTE.hairlineStrong,
+          bgcolor: '#FCFBF9',
         },
       }}
     >
-      <Stack direction="row" spacing={1} alignItems="center">
+      <Stack direction="row" spacing={1.25} alignItems="center">
         <Box
+          aria-label={`Drag ${shipment.trackingId}`}
           {...dragHandleProps}
           sx={{
             display: 'flex',
             alignItems: 'center',
-            color: 'text.disabled',
+            color: PALETTE.inkMuted,
             cursor: 'grab',
             flexShrink: 0,
             '&:active': { cursor: 'grabbing' },
           }}
         >
-          <DragIndicatorIcon fontSize="small" />
+          <DragIndicatorIcon sx={{ fontSize: 18 }} />
         </Box>
 
         <Box sx={{ flexGrow: 1, minWidth: 0 }}>
           <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.25 }}>
             <Typography
-              variant="body2"
+              variant="caption"
               sx={{
-                fontWeight: 700,
-                fontFamily: 'monospace',
-                color: 'primary.main',
+                fontWeight: 500,
+                fontFamily: MONO_FONT,
+                color: PALETTE.accent,
                 flexShrink: 0,
               }}
             >
               {shipment.trackingId}
             </Typography>
-            <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
+            <Typography variant="body2" noWrap sx={{ fontWeight: 500, color: PALETTE.inkPrimary }}>
               {shipment.recipientName}
             </Typography>
           </Stack>
@@ -140,22 +121,77 @@ function DispatchCardContent({
           </Tooltip>
         </Box>
 
-        <Stack direction="row" spacing={0.75} alignItems="center" sx={{ flexShrink: 0 }}>
-          <Chip
-            label={shipment.priority}
-            size="small"
-            color={getPriorityColor(shipment.priority)}
-            variant="outlined"
-            sx={{ height: 22, fontSize: '0.7rem' }}
-          />
-          {variant === 'driver' && (
-            <Chip
-              label={shipment.status}
-              size="small"
-              color={getStatusColor(shipment.status)}
-              variant="filled"
-              sx={{ height: 22, fontSize: '0.7rem' }}
+        <Stack direction="row" spacing={1} alignItems="center" sx={{ flexShrink: 0 }}>
+          <Typography
+            variant="caption"
+            sx={{
+              fontFamily: MONO_FONT,
+              fontVariantNumeric: 'tabular-nums',
+              color: PALETTE.inkSecondary,
+              display: { xs: 'none', sm: 'block' },
+            }}
+          >
+            {formatCurrency(shipment.codTotal)}
+          </Typography>
+
+          <Box
+            sx={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 0.5,
+              px: 0.875,
+              py: 0.25,
+              borderRadius: '4px',
+              bgcolor: priorityTone.bg,
+              border: `1px solid ${priorityTone.border}`,
+            }}
+          >
+            <Box
+              aria-hidden="true"
+              sx={{
+                width: 5,
+                height: 5,
+                borderRadius: '50%',
+                bgcolor: priorityTone.dot,
+              }}
             />
+            <Typography
+              variant="caption"
+              sx={{ fontSize: '0.7rem', color: priorityTone.text, fontWeight: 500 }}
+            >
+              {shipment.priority}
+            </Typography>
+          </Box>
+
+          {variant === 'driver' && (
+            <Box
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 0.5,
+                px: 0.875,
+                py: 0.25,
+                borderRadius: '4px',
+                bgcolor: statusTone.bg,
+                border: `1px solid ${statusTone.border}`,
+              }}
+            >
+              <Box
+                aria-hidden="true"
+                sx={{
+                  width: 5,
+                  height: 5,
+                  borderRadius: '50%',
+                  bgcolor: statusTone.dot,
+                }}
+              />
+              <Typography
+                variant="caption"
+                sx={{ fontSize: '0.7rem', color: statusTone.text, fontWeight: 500 }}
+              >
+                {shipment.status}
+              </Typography>
+            </Box>
           )}
 
           {onQuickAction && (
@@ -168,18 +204,28 @@ function DispatchCardContent({
             >
               <IconButton
                 size="small"
-                color={variant === 'unassigned' ? 'primary' : 'default'}
                 aria-label={
                   variant === 'unassigned'
                     ? `Assign ${shipment.trackingId} to driver`
                     : `Unassign ${shipment.trackingId}`
                 }
                 onClick={onQuickAction}
+                sx={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: '6px',
+                  color: variant === 'unassigned' ? PALETTE.inkPrimary : PALETTE.inkSecondary,
+                  border: `1px solid ${PALETTE.hairline}`,
+                  '&:hover': {
+                    bgcolor: PALETTE.raised,
+                    borderColor: PALETTE.hairlineStrong,
+                  },
+                }}
               >
                 {variant === 'unassigned' ? (
-                  <ArrowForwardIcon fontSize="small" />
+                  <ArrowForwardIcon sx={{ fontSize: 16 }} />
                 ) : (
-                  <ArrowBackIcon fontSize="small" />
+                  <ArrowBackIcon sx={{ fontSize: 16 }} />
                 )}
               </IconButton>
             </Tooltip>
@@ -226,9 +272,7 @@ interface DroppableColumnProps {
   testId: string;
   title: string;
   count: number;
-  accentColor: string;
-  hoverBg: string;
-  icon: React.ReactNode;
+  dotColor: string;
   emptyText: string;
   children: React.ReactNode;
 }
@@ -238,13 +282,12 @@ function DroppableColumn({
   testId,
   title,
   count,
-  accentColor,
-  hoverBg,
-  icon,
+  dotColor,
   emptyText,
   children,
 }: DroppableColumnProps) {
-  const { setNodeRef, isOver } = useDroppable({ id });
+  const { setNodeRef, isOver, active } = useDroppable({ id });
+  const isValidDropTarget = isOver && active?.data.current?.source !== id;
 
   return (
     <Paper
@@ -252,13 +295,14 @@ function DroppableColumn({
       data-testid={testId}
       sx={{
         p: 2,
+        borderRadius: '12px',
         display: 'flex',
         flexDirection: 'column',
-        bgcolor: isOver ? hoverBg : '#FFFFFF',
-        border: isOver
-          ? `2px dashed ${accentColor}`
-          : '1px solid rgba(15, 23, 42, 0.08)',
-        transition: 'background-color 150ms ease, border-color 150ms ease',
+        bgcolor: isValidDropTarget ? PALETTE.accentSoft : PALETTE.surface,
+        border: isValidDropTarget
+          ? `1.5px dashed ${PALETTE.accent}`
+          : `1px solid ${PALETTE.hairline}`,
+        transition: `background-color 150ms ${EASING_CURVE}, border-color 150ms ${EASING_CURVE}`,
       }}
     >
       <Stack
@@ -266,28 +310,44 @@ function DroppableColumn({
         alignItems="center"
         justifyContent="space-between"
         spacing={1}
-        sx={{ mb: 1.5 }}
+        sx={{ mb: 1.5, pb: 1.25, borderBottom: `1px solid ${PALETTE.hairline}` }}
       >
         <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
-          {icon}
-          <Typography variant="subtitle1" noWrap sx={{ fontWeight: 700 }}>
+          <Box
+            aria-hidden="true"
+            sx={{
+              width: 8,
+              height: 8,
+              borderRadius: '50%',
+              bgcolor: dotColor,
+              flexShrink: 0,
+            }}
+          />
+          <Typography variant="subtitle1" noWrap sx={{ color: PALETTE.inkPrimary }}>
             {title}
           </Typography>
         </Stack>
-        <Chip
-          label={count}
-          size="small"
+
+        <Typography
+          variant="caption"
           sx={{
-            fontWeight: 700,
-            bgcolor: 'rgba(15, 61, 110, 0.08)',
-            color: accentColor,
+            fontFamily: MONO_FONT,
+            fontVariantNumeric: 'tabular-nums',
+            fontWeight: 500,
+            color: PALETTE.inkSecondary,
+            px: 1,
+            py: 0.25,
+            borderRadius: '4px',
+            bgcolor: PALETTE.raised,
           }}
-        />
+        >
+          {count}
+        </Typography>
       </Stack>
 
       <Box
         sx={{
-          maxHeight: 340,
+          maxHeight: 344,
           overflowY: 'auto',
           pr: 0.5,
           minHeight: 120,
@@ -300,8 +360,8 @@ function DroppableColumn({
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              borderRadius: 1.5,
-              border: '1px dashed rgba(15, 23, 42, 0.16)',
+              borderRadius: '8px',
+              border: `1px dashed ${PALETTE.hairlineStrong}`,
               color: 'text.secondary',
               px: 2,
               textAlign: 'center',
@@ -393,10 +453,8 @@ export function DispatchBoard() {
           testId="unassigned-pool-column"
           title="Unassigned Shipments Pool"
           count={unassignedShipments.length}
-          accentColor="#0F3D6E"
-          hoverBg="rgba(15, 61, 110, 0.05)"
-          icon={<InboxOutlinedIcon color="primary" fontSize="small" />}
-          emptyText="All shipments are currently assigned to a driver."
+          dotColor={PALETTE.inkMuted}
+          emptyText="All shipments are currently assigned"
         >
           {unassignedShipments.map((shipment) => (
             <DraggableDispatchCard
@@ -420,10 +478,8 @@ export function DispatchBoard() {
           testId="driver-queue-column"
           title={`Active Driver Queue (${DEFAULT_DRIVER_ID})`}
           count={driverShipments.length}
-          accentColor="#0F766E"
-          hoverBg="rgba(15, 118, 110, 0.06)"
-          icon={<LocalShippingOutlinedIcon color="secondary" fontSize="small" />}
-          emptyText="Drag shipments here or click assign to build the driver's route."
+          dotColor={PALETTE.accent}
+          emptyText="Drag shipments here or click assign to build the driver route"
         >
           {driverShipments.map((shipment) => (
             <DraggableDispatchCard

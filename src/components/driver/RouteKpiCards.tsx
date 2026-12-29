@@ -1,54 +1,17 @@
-import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
-import LocalShippingIcon from '@mui/icons-material/LocalShipping';
-import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
 import { Box, Paper, Stack, Typography } from '@mui/material';
-import type { ReactNode } from 'react';
+import { MONO_FONT, PALETTE } from '../../theme';
 import type { DriverKpis } from '../../types/shipment';
+import { formatCurrency } from '../../utils/shipmentStyles';
 
 export interface RouteKpiCardsProps {
   kpis: DriverKpis;
 }
 
-interface KpiCardItem {
-  testId: string;
-  label: string;
-  value: string;
-  caption: string;
-  icon: ReactNode;
-  iconBg: string;
-  iconColor: string;
-}
-
 export function RouteKpiCards({ kpis }: RouteKpiCardsProps) {
-  const items: KpiCardItem[] = [
-    {
-      testId: 'kpi-assigned-stops',
-      label: 'Assigned Stops',
-      value: String(kpis.assignedCount),
-      caption: 'Active stops on today’s route',
-      icon: <LocalShippingIcon fontSize="small" />,
-      iconBg: 'rgba(15, 61, 110, 0.1)',
-      iconColor: '#0F3D6E',
-    },
-    {
-      testId: 'kpi-completed-deliveries',
-      label: 'Completed Deliveries',
-      value: `${kpis.completedCount} / ${kpis.assignedCount}`,
-      caption: 'Delivered stops out of total assigned',
-      icon: <CheckCircleOutlineIcon fontSize="small" />,
-      iconBg: 'rgba(22, 163, 74, 0.12)',
-      iconColor: '#15803D',
-    },
-    {
-      testId: 'kpi-remaining-cod',
-      label: 'Remaining COD Cash',
-      value: `$${kpis.remainingCod.toFixed(2)}`,
-      caption: 'Cash on delivery left to collect',
-      icon: <PaymentsOutlinedIcon fontSize="small" />,
-      iconBg: 'rgba(15, 118, 110, 0.12)',
-      iconColor: '#0F766E',
-    },
-  ];
+  const completionPct =
+    kpis.assignedCount > 0
+      ? Math.round((kpis.completedCount / kpis.assignedCount) * 100)
+      : 0;
 
   return (
     <Box
@@ -60,55 +23,130 @@ export function RouteKpiCards({ kpis }: RouteKpiCardsProps) {
         gap: 2,
       }}
     >
-      {items.map((item) => (
-        <Paper
-          key={item.testId}
-          data-testid={item.testId}
-          sx={{
-            p: 2.25,
-            display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
-            gap: 1.5,
-          }}
-        >
-          <Stack spacing={0.5} sx={{ minWidth: 0 }}>
-            <Typography
-              variant="overline"
-              color="text.secondary"
-              sx={{ fontWeight: 700, letterSpacing: '0.04em', lineHeight: 1.3 }}
-            >
-              {item.label}
-            </Typography>
-            <Typography
-              variant="h4"
-              sx={{ fontWeight: 700, color: 'text.primary', lineHeight: 1.2 }}
-            >
-              {item.value}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {item.caption}
-            </Typography>
-          </Stack>
-
-          <Box
+      <Paper
+        data-testid="kpi-assigned-stops"
+        sx={{
+          p: 2.5,
+          borderRadius: '12px',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          gap: 1.5,
+        }}
+      >
+        <Typography variant="body2" color="text.secondary">
+          Assigned Stops
+        </Typography>
+        <Stack spacing={0.5}>
+          <Typography
+            variant="h4"
             sx={{
-              width: 40,
-              height: 40,
-              borderRadius: 2,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              bgcolor: item.iconBg,
-              color: item.iconColor,
-              flexShrink: 0,
+              fontFamily: MONO_FONT,
+              fontWeight: 500,
+              fontVariantNumeric: 'tabular-nums',
+              color: PALETTE.inkPrimary,
             }}
-            aria-hidden="true"
           >
-            {item.icon}
+            {kpis.assignedCount}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            Stops scheduled on this route
+          </Typography>
+        </Stack>
+      </Paper>
+
+      <Paper
+        data-testid="kpi-completed-deliveries"
+        sx={{
+          p: 2.5,
+          borderRadius: '12px',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          gap: 1.5,
+        }}
+      >
+        <Stack direction="row" justifyContent="space-between" alignItems="baseline">
+          <Typography variant="body2" color="text.secondary">
+            Completed Deliveries
+          </Typography>
+          <Typography
+            variant="caption"
+            sx={{
+              fontFamily: MONO_FONT,
+              fontVariantNumeric: 'tabular-nums',
+              color: PALETTE.inkMuted,
+            }}
+          >
+            {completionPct}%
+          </Typography>
+        </Stack>
+        <Stack spacing={1}>
+          <Typography
+            variant="h4"
+            sx={{
+              fontFamily: MONO_FONT,
+              fontWeight: 500,
+              fontVariantNumeric: 'tabular-nums',
+              color: PALETTE.inkPrimary,
+            }}
+          >
+            {kpis.completedCount} / {kpis.assignedCount}
+          </Typography>
+          <Box
+            aria-hidden="true"
+            sx={{
+              height: 4,
+              width: '100%',
+              borderRadius: '2px',
+              bgcolor: PALETTE.raised,
+              overflow: 'hidden',
+            }}
+          >
+            <Box
+              sx={{
+                height: '100%',
+                width: `${completionPct}%`,
+                bgcolor: PALETTE.delivered,
+                borderRadius: '2px',
+                transition: 'width 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            />
           </Box>
-        </Paper>
-      ))}
+        </Stack>
+      </Paper>
+
+      <Paper
+        data-testid="kpi-remaining-cod"
+        sx={{
+          p: 2.5,
+          borderRadius: '12px',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          gap: 1.5,
+        }}
+      >
+        <Typography variant="body2" color="text.secondary">
+          Remaining COD Cash
+        </Typography>
+        <Stack spacing={0.5}>
+          <Typography
+            variant="h4"
+            sx={{
+              fontFamily: MONO_FONT,
+              fontWeight: 500,
+              fontVariantNumeric: 'tabular-nums',
+              color: kpis.remainingCod > 0 ? PALETTE.accent : PALETTE.delivered,
+            }}
+          >
+            {formatCurrency(kpis.remainingCod)}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            Cash on delivery left to collect
+          </Typography>
+        </Stack>
+      </Paper>
     </Box>
   );
 }

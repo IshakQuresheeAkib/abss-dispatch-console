@@ -37,6 +37,7 @@ import {
   seedShipmentsIfEmpty,
   updateShipmentStatus,
 } from '../store/shipmentsSlice';
+import { MONO_FONT, PALETTE } from '../theme';
 import type { Shipment } from '../types/shipment';
 
 export function WorkspacePage() {
@@ -61,6 +62,10 @@ export function WorkspacePage() {
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     }),
+  );
+
+  const firstPendingIndex = shipments.findIndex(
+    (s) => s.status !== 'Delivered' && s.status !== 'Failed',
   );
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -115,23 +120,35 @@ export function WorkspacePage() {
 
   return (
     <AppShell title="Driver Route Workspace">
-      <Stack spacing={3}>
-        <Box>
-          <Typography variant="h5" gutterBottom sx={{ fontWeight: 700 }}>
-            Active Delivery Route
+      <Stack spacing={4}>
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          justifyContent="space-between"
+          alignItems={{ xs: 'flex-start', sm: 'flex-end' }}
+          spacing={1.5}
+          sx={{ pb: 2.5, borderBottom: `1px solid ${PALETTE.hairline}` }}
+        >
+          <Box>
+            <Typography variant="h5" component="h1" sx={{ color: PALETTE.inkPrimary }}>
+              Active delivery route
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+              Reorder stops by drag or arrows, inspect parcel contents, and log outcomes
+            </Typography>
+          </Box>
+          <Typography
+            variant="caption"
+            sx={{ fontFamily: MONO_FONT, color: PALETTE.inkSecondary }}
+          >
+            {driverId}
           </Typography>
-          <Alert severity="info" variant="outlined">
-            Drag stops or use the up/down arrows to optimize your delivery
-            sequence, inspect parcel manifests, and record delivery outcomes in
-            real time.
-          </Alert>
-        </Box>
+        </Stack>
 
         {loading && totalShipmentCount === 0 && (
           <Box>
             <LinearProgress aria-label="Loading assigned stops" />
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              Loading assigned route stops...
+              Loading assigned route stops
             </Typography>
           </Box>
         )}
@@ -156,27 +173,44 @@ export function WorkspacePage() {
         <RouteKpiCards kpis={kpis} />
 
         <Box component="section" aria-label="Assigned delivery stops">
-          <Typography variant="h6" sx={{ mb: 1.5, fontWeight: 700 }}>
-            Delivery Stops ({shipments.length})
-          </Typography>
+          <Stack
+            direction="row"
+            justifyContent="space-between"
+            alignItems="baseline"
+            sx={{ mb: 2 }}
+          >
+            <Typography variant="h6" component="h2" sx={{ color: PALETTE.inkPrimary }}>
+              Route sequence
+            </Typography>
+            <Typography
+              variant="caption"
+              sx={{
+                fontFamily: MONO_FONT,
+                fontVariantNumeric: 'tabular-nums',
+                color: PALETTE.inkMuted,
+              }}
+            >
+              {shipments.length} {shipments.length === 1 ? 'stop' : 'stops'}
+            </Typography>
+          </Stack>
 
-          {shipments.length === 0 ? (
+          {!loading && shipments.length === 0 ? (
             <Paper
               sx={{
-                p: 4,
+                p: 5,
                 textAlign: 'center',
                 color: 'text.secondary',
+                borderRadius: '12px',
               }}
             >
               <RouteOutlinedIcon
-                sx={{ fontSize: 40, color: 'text.disabled', mb: 1 }}
+                sx={{ fontSize: 32, color: PALETTE.inkMuted, mb: 1 }}
               />
-              <Typography variant="body1" sx={{ fontWeight: 600 }} gutterBottom>
-                No Assigned Stops
+              <Typography variant="subtitle1" sx={{ color: PALETTE.inkPrimary }} gutterBottom>
+                No stops assigned yet
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                No stops assigned yet. Ask a Dispatch Manager to assign
-                shipments from /admin.
+                Shipments assigned from the dispatch console appear here immediately
               </Typography>
             </Paper>
           ) : (
@@ -189,13 +223,14 @@ export function WorkspacePage() {
                 items={shipments.map((s) => s.id)}
                 strategy={verticalListSortingStrategy}
               >
-                <Stack spacing={1.5}>
+                <Stack spacing={0}>
                   {shipments.map((shipment, index) => (
                     <SortableStopCard
                       key={shipment.id}
                       shipment={shipment}
                       index={index}
                       totalCount={shipments.length}
+                      isNextStop={index === firstPendingIndex}
                       onMove={handleMove}
                       onDeliver={handleDeliver}
                       onOpenFailureDialog={(target) => setFailureShipment(target)}

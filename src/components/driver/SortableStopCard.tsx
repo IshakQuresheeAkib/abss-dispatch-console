@@ -3,20 +3,15 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import CheckIcon from '@mui/icons-material/Check';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
-import LocationOnOutlinedIcon from '@mui/icons-material/LocationOnOutlined';
-import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
 import {
   Alert,
-  Avatar,
   Box,
   Button,
   Card,
-  Chip,
   Collapse,
   Divider,
   IconButton,
@@ -30,57 +25,29 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import type {
-  Shipment,
-  ShipmentPriority,
-  ShipmentStatus,
-} from '../../types/shipment';
+import { EASING_CURVE, MONO_FONT, PALETTE } from '../../theme';
+import type { Shipment } from '../../types/shipment';
+import {
+  formatCurrency,
+  getPriorityTone,
+  getStatusTone,
+} from '../../utils/shipmentStyles';
 
 export interface SortableStopCardProps {
   shipment: Shipment;
   index: number;
   totalCount: number;
+  isNextStop?: boolean;
   onMove: (fromIndex: number, toIndex: number) => void;
   onDeliver: (shipmentId: string) => void;
   onOpenFailureDialog: (shipment: Shipment) => void;
-}
-
-function getPriorityColor(
-  priority: ShipmentPriority,
-): 'error' | 'warning' | 'default' {
-  switch (priority) {
-    case 'Express':
-      return 'error';
-    case 'Fragile':
-      return 'warning';
-    default:
-      return 'default';
-  }
-}
-
-function getStatusColor(
-  status: ShipmentStatus,
-): 'default' | 'info' | 'success' | 'error' {
-  switch (status) {
-    case 'Out for Delivery':
-      return 'info';
-    case 'Delivered':
-      return 'success';
-    case 'Failed':
-      return 'error';
-    default:
-      return 'default';
-  }
-}
-
-function formatCurrency(amount: number): string {
-  return `$${amount.toFixed(2)}`;
 }
 
 export function SortableStopCard({
   shipment,
   index,
   totalCount,
+  isNextStop = false,
   onMove,
   onDeliver,
   onOpenFailureDialog,
@@ -101,262 +68,372 @@ export function SortableStopCard({
     transition,
   };
 
-  const fullAddressTooltip = `${shipment.streetAddress}, ${shipment.city}, ${shipment.state} ${shipment.postalCode} • ${shipment.phone}`;
+  const fullAddressTooltip = `${shipment.streetAddress}, ${shipment.city}, ${shipment.state} ${shipment.postalCode} · ${shipment.phone}`;
   const isDelivered = shipment.status === 'Delivered';
+  const priorityTone = getPriorityTone(shipment.priority);
+  const statusTone = getStatusTone(shipment.status);
+  const stopNumber = String(index + 1).padStart(2, '0');
+
+  const nodeBg = isDelivered
+    ? PALETTE.delivered
+    : isNextStop
+      ? PALETTE.accent
+      : PALETTE.surface;
+  const nodeColor = isDelivered || isNextStop ? '#FFFFFF' : PALETTE.inkPrimary;
+  const nodeBorder = isDelivered
+    ? PALETTE.delivered
+    : isNextStop
+      ? PALETTE.accent
+      : PALETTE.hairlineStrong;
 
   return (
-    <Card
+    <Box
       ref={setNodeRef}
       style={style}
-      data-testid={`stop-card-${shipment.trackingId}`}
       sx={{
-        p: { xs: 1.75, sm: 2.25 },
-        bgcolor: isDelivered ? 'rgba(22, 163, 74, 0.03)' : '#FFFFFF',
-        opacity: isDragging ? 0.65 : 1,
-        boxShadow: isDragging
-          ? '0 8px 24px rgba(15, 23, 42, 0.14)'
-          : '0 1px 2px rgba(15, 23, 42, 0.04)',
-        borderColor: isDragging
-          ? 'primary.main'
-          : isDelivered
-            ? 'rgba(22, 163, 74, 0.28)'
-            : 'rgba(15, 23, 42, 0.08)',
-        transition: 'border-color 150ms ease, box-shadow 150ms ease',
+        display: 'grid',
+        gridTemplateColumns: { xs: '1fr', sm: '36px 1fr' },
+        gap: { xs: 0, sm: 2 },
+        pb: index < totalCount - 1 ? 1.5 : 0,
       }}
     >
-      <Stack
-        direction={{ xs: 'column', md: 'row' }}
-        spacing={2}
-        alignItems={{ xs: 'stretch', md: 'center' }}
+      {/* Signature vertical route-line spine (sm+) */}
+      <Box
+        aria-hidden="true"
+        sx={{
+          display: { xs: 'none', sm: 'flex' },
+          flexDirection: 'column',
+          alignItems: 'center',
+          position: 'relative',
+          pt: 2.25,
+        }}
       >
-        {/* Left: drag handle, reorder buttons, sequence badge, and shipment details */}
-        <Stack
-          direction="row"
-          spacing={1.25}
-          alignItems="flex-start"
-          sx={{ flexGrow: 1, minWidth: 0 }}
-        >
-          <Stack direction="row" spacing={0.25} alignItems="center" sx={{ flexShrink: 0, pt: 0.25 }}>
-            <Tooltip title={`Drag stop ${shipment.trackingId}`}>
-              <IconButton
-                size="small"
-                aria-label={`Drag stop ${shipment.trackingId}`}
-                {...attributes}
-                {...listeners}
-                sx={{
-                  cursor: 'grab',
-                  color: 'text.secondary',
-                  '&:active': { cursor: 'grabbing' },
-                }}
-              >
-                <DragIndicatorIcon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-
-            <Stack spacing={0.25}>
-              <IconButton
-                size="small"
-                aria-label={`Move ${shipment.trackingId} up`}
-                disabled={index === 0}
-                onClick={() => onMove(index, index - 1)}
-                sx={{ p: 0.25 }}
-              >
-                <ArrowUpwardIcon sx={{ fontSize: 15 }} />
-              </IconButton>
-              <IconButton
-                size="small"
-                aria-label={`Move ${shipment.trackingId} down`}
-                disabled={index === totalCount - 1}
-                onClick={() => onMove(index, index + 1)}
-                sx={{ p: 0.25 }}
-              >
-                <ArrowDownwardIcon sx={{ fontSize: 15 }} />
-              </IconButton>
-            </Stack>
-          </Stack>
-
-          <Avatar
+        {index > 0 && (
+          <Box
             sx={{
-              width: 32,
-              height: 32,
-              fontSize: '0.85rem',
-              fontWeight: 700,
-              bgcolor: isDelivered ? 'success.main' : 'primary.main',
-              color: '#FFFFFF',
-              flexShrink: 0,
-              mt: 0.25,
+              position: 'absolute',
+              top: 0,
+              height: 18,
+              width: 0,
+              borderLeft: `1.5px dashed ${PALETTE.hairlineStrong}`,
             }}
-            aria-label={`Stop ${index + 1}`}
-          >
-            {index + 1}
-          </Avatar>
-
-          <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-            <Stack
-              direction="row"
-              spacing={1}
-              alignItems="center"
-              flexWrap="wrap"
-              useFlexGap
-              sx={{ mb: 0.5 }}
-            >
-              <Typography
-                variant="subtitle2"
-                sx={{
-                  fontFamily: 'monospace',
-                  fontWeight: 700,
-                  color: 'primary.main',
-                }}
-              >
-                {shipment.trackingId}
-              </Typography>
-              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                {shipment.recipientName}
-              </Typography>
-              <Chip
-                label={shipment.priority}
-                size="small"
-                color={getPriorityColor(shipment.priority)}
-                variant="outlined"
-                sx={{ height: 22, fontSize: '0.72rem' }}
-              />
-              <Chip
-                label={shipment.status}
-                size="small"
-                color={getStatusColor(shipment.status)}
-                variant="filled"
-                sx={{ height: 22, fontSize: '0.72rem' }}
-              />
-              <Chip
-                label={`COD: ${formatCurrency(shipment.codTotal)}`}
-                size="small"
-                variant="outlined"
-                sx={{
-                  height: 22,
-                  fontSize: '0.72rem',
-                  fontWeight: 600,
-                  borderColor: 'rgba(15, 118, 110, 0.35)',
-                  color: '#0F766E',
-                }}
-              />
-            </Stack>
-
-            <Tooltip title={fullAddressTooltip} arrow placement="top-start">
-              <Stack
-                direction="row"
-                spacing={0.5}
-                alignItems="center"
-                sx={{ color: 'text.secondary', minWidth: 0 }}
-              >
-                <LocationOnOutlinedIcon sx={{ fontSize: 16, flexShrink: 0 }} />
-                <Typography variant="body2" color="text.secondary" noWrap>
-                  {shipment.streetAddress}
-                </Typography>
-              </Stack>
-            </Tooltip>
-          </Box>
-        </Stack>
-
-        {/* Right: Manifest toggle + delivery execution actions */}
-        <Stack
-          direction="row"
-          spacing={1}
-          alignItems="center"
-          justifyContent={{ xs: 'flex-start', md: 'flex-end' }}
-          flexWrap="wrap"
-          useFlexGap
-          sx={{ flexShrink: 0 }}
-        >
-          <Button
-            size="small"
-            variant="text"
-            color="primary"
-            startIcon={<Inventory2OutlinedIcon fontSize="small" />}
-            endIcon={
-              expanded ? (
-                <ExpandLessIcon fontSize="small" />
-              ) : (
-                <ExpandMoreIcon fontSize="small" />
-              )
-            }
-            aria-expanded={expanded}
-            onClick={() => setExpanded((prev) => !prev)}
-          >
-            Manifest ({shipment.items.length})
-          </Button>
-
-          <Button
-            size="small"
-            variant="contained"
-            color="success"
-            disabled={isDelivered}
-            startIcon={isDelivered ? <CheckCircleIcon fontSize="small" /> : undefined}
-            onClick={() => onDeliver(shipment.id)}
-          >
-            {isDelivered ? 'Delivered ✓' : 'Deliver'}
-          </Button>
-
-          <Button
-            size="small"
-            variant="outlined"
-            color="error"
-            startIcon={<ReportProblemOutlinedIcon fontSize="small" />}
-            onClick={() => onOpenFailureDialog(shipment)}
-          >
-            Fail
-          </Button>
-        </Stack>
-      </Stack>
-
-      {shipment.status === 'Failed' && shipment.driverNote.trim().length > 0 && (
-        <Alert
-          severity="error"
-          variant="outlined"
-          sx={{ mt: 1.5, py: 0.25, alignItems: 'center' }}
-        >
-          Failure note: {shipment.driverNote}
-        </Alert>
-      )}
-
-      <Collapse in={expanded} unmountOnExit>
-        <Divider sx={{ my: 1.75 }} />
-        <TableContainer
+          />
+        )}
+        <Box
           sx={{
-            border: '1px solid rgba(15, 23, 42, 0.08)',
-            borderRadius: 1.5,
+            width: 30,
+            height: 30,
+            borderRadius: '50%',
+            bgcolor: nodeBg,
+            color: nodeColor,
+            border: `1.5px solid ${nodeBorder}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontFamily: MONO_FONT,
+            fontSize: '0.75rem',
+            fontWeight: 500,
+            zIndex: 1,
+            flexShrink: 0,
           }}
         >
-          <Table
-            size="small"
-            aria-label={`Manifest for ${shipment.trackingId}`}
+          {isDelivered ? <CheckIcon sx={{ fontSize: 15 }} /> : stopNumber}
+        </Box>
+        {index < totalCount - 1 && (
+          <Box
+            sx={{
+              flexGrow: 1,
+              width: 0,
+              mt: 0.5,
+              borderLeft: `1.5px dashed ${PALETTE.hairlineStrong}`,
+            }}
+          />
+        )}
+      </Box>
+
+      {/* Stop card */}
+      <Card
+        data-testid={`stop-card-${shipment.trackingId}`}
+        sx={{
+          p: { xs: 2, sm: 2.25 },
+          borderRadius: '12px',
+          bgcolor: isDelivered ? '#FAFBF9' : PALETTE.surface,
+          opacity: isDragging ? 0.65 : 1,
+          border: `1px solid ${
+            isDragging
+              ? PALETTE.accent
+              : isDelivered
+                ? 'rgba(21, 128, 61, 0.24)'
+                : PALETTE.hairline
+          }`,
+          boxShadow: isDragging
+            ? '0 8px 24px rgba(24, 23, 21, 0.12)'
+            : '0 1px 2px rgba(24, 23, 21, 0.03)',
+          transition: `border-color 150ms ${EASING_CURVE}, box-shadow 150ms ${EASING_CURVE}, background-color 150ms ${EASING_CURVE}`,
+        }}
+      >
+        <Stack
+          direction={{ xs: 'column', md: 'row' }}
+          spacing={2}
+          alignItems={{ xs: 'stretch', md: 'center' }}
+        >
+          {/* Left: drag handle, keyboard reorder, stop details */}
+          <Stack
+            direction="row"
+            spacing={1.25}
+            alignItems="flex-start"
+            sx={{ flexGrow: 1, minWidth: 0 }}
           >
-            <TableHead>
-              <TableRow sx={{ bgcolor: '#F8FAFC' }}>
-                <TableCell sx={{ fontWeight: 600 }}>Product Title</TableCell>
-                <TableCell align="right" sx={{ fontWeight: 600 }}>
-                  Qty
-                </TableCell>
-                <TableCell align="right" sx={{ fontWeight: 600 }}>
-                  Unit Price
-                </TableCell>
-                <TableCell align="right" sx={{ fontWeight: 600 }}>
-                  Subtotal
-                </TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {shipment.items.map((item) => (
-                <TableRow key={item.id}>
-                  <TableCell>{item.title}</TableCell>
-                  <TableCell align="right">{item.quantity}</TableCell>
-                  <TableCell align="right">{formatCurrency(item.price)}</TableCell>
-                  <TableCell align="right">{formatCurrency(item.subtotal)}</TableCell>
+            <Stack direction="row" spacing={0.25} alignItems="center" sx={{ flexShrink: 0, pt: 0.25 }}>
+              <Tooltip title={`Drag stop ${shipment.trackingId}`}>
+                <IconButton
+                  size="small"
+                  aria-label={`Drag stop ${shipment.trackingId}`}
+                  {...attributes}
+                  {...listeners}
+                  sx={{
+                    cursor: 'grab',
+                    color: PALETTE.inkMuted,
+                    '&:active': { cursor: 'grabbing' },
+                  }}
+                >
+                  <DragIndicatorIcon sx={{ fontSize: 18 }} />
+                </IconButton>
+              </Tooltip>
+
+              <Stack spacing={0.25}>
+                <IconButton
+                  size="small"
+                  aria-label={`Move ${shipment.trackingId} up`}
+                  disabled={index === 0}
+                  onClick={() => onMove(index, index - 1)}
+                  sx={{ p: 0.25, color: PALETTE.inkSecondary }}
+                >
+                  <ArrowUpwardIcon sx={{ fontSize: 14 }} />
+                </IconButton>
+                <IconButton
+                  size="small"
+                  aria-label={`Move ${shipment.trackingId} down`}
+                  disabled={index === totalCount - 1}
+                  onClick={() => onMove(index, index + 1)}
+                  sx={{ p: 0.25, color: PALETTE.inkSecondary }}
+                >
+                  <ArrowDownwardIcon sx={{ fontSize: 14 }} />
+                </IconButton>
+              </Stack>
+            </Stack>
+
+            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+              <Stack
+                direction="row"
+                spacing={1}
+                alignItems="center"
+                flexWrap="wrap"
+                useFlexGap
+                sx={{ mb: 0.5 }}
+              >
+                <Typography
+                  variant="caption"
+                  aria-label={`Stop ${index + 1}`}
+                  sx={{
+                    display: { xs: 'inline-block', sm: 'none' },
+                    fontFamily: MONO_FONT,
+                    color: PALETTE.inkMuted,
+                  }}
+                >
+                  #{stopNumber}
+                </Typography>
+
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontFamily: MONO_FONT,
+                    fontWeight: 500,
+                    color: PALETTE.accent,
+                  }}
+                >
+                  {shipment.trackingId}
+                </Typography>
+
+                <Typography variant="subtitle1" sx={{ color: PALETTE.inkPrimary }}>
+                  {shipment.recipientName}
+                </Typography>
+
+                <Box
+                  sx={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 0.5,
+                    px: 0.875,
+                    py: 0.2,
+                    borderRadius: '4px',
+                    bgcolor: priorityTone.bg,
+                    border: `1px solid ${priorityTone.border}`,
+                  }}
+                >
+                  <Box
+                    aria-hidden="true"
+                    sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: priorityTone.dot }}
+                  />
+                  <Typography variant="caption" sx={{ fontSize: '0.7rem', color: priorityTone.text, fontWeight: 500 }}>
+                    {shipment.priority}
+                  </Typography>
+                </Box>
+
+                <Box
+                  sx={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 0.5,
+                    px: 0.875,
+                    py: 0.2,
+                    borderRadius: '4px',
+                    bgcolor: statusTone.bg,
+                    border: `1px solid ${statusTone.border}`,
+                  }}
+                >
+                  <Box
+                    aria-hidden="true"
+                    sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: statusTone.dot }}
+                  />
+                  <Typography variant="caption" sx={{ fontSize: '0.7rem', color: statusTone.text, fontWeight: 500 }}>
+                    {shipment.status}
+                  </Typography>
+                </Box>
+
+                <Typography
+                  variant="caption"
+                  sx={{
+                    fontFamily: MONO_FONT,
+                    fontVariantNumeric: 'tabular-nums',
+                    color: PALETTE.inkSecondary,
+                  }}
+                >
+                  COD {formatCurrency(shipment.codTotal)}
+                </Typography>
+              </Stack>
+
+              <Tooltip title={fullAddressTooltip} arrow placement="top-start">
+                <Typography variant="body2" color="text.secondary" noWrap>
+                  {shipment.streetAddress} · {shipment.city}, {shipment.state} {shipment.postalCode}
+                </Typography>
+              </Tooltip>
+            </Box>
+          </Stack>
+
+          {/* Right: Manifest toggle + Deliver / Fail */}
+          <Stack
+            direction="row"
+            spacing={1}
+            alignItems="center"
+            justifyContent={{ xs: 'flex-start', md: 'flex-end' }}
+            flexWrap="wrap"
+            useFlexGap
+            sx={{ flexShrink: 0 }}
+          >
+            <Button
+              size="small"
+              variant="text"
+              color="secondary"
+              endIcon={
+                expanded ? (
+                  <ExpandLessIcon sx={{ fontSize: 16 }} />
+                ) : (
+                  <ExpandMoreIcon sx={{ fontSize: 16 }} />
+                )
+              }
+              aria-expanded={expanded}
+              onClick={() => setExpanded((prev) => !prev)}
+              sx={{
+                height: 32,
+                color: PALETTE.inkSecondary,
+                '&:hover': { bgcolor: PALETTE.raised, color: PALETTE.inkPrimary },
+              }}
+            >
+              Manifest ({shipment.items.length})
+            </Button>
+
+            <Button
+              size="small"
+              variant="contained"
+              color="success"
+              disabled={isDelivered}
+              onClick={() => onDeliver(shipment.id)}
+              sx={{ height: 32, px: 1.75 }}
+            >
+              {isDelivered ? 'Delivered ✓' : 'Deliver'}
+            </Button>
+
+            <Button
+              size="small"
+              variant="outlined"
+              color="error"
+              onClick={() => onOpenFailureDialog(shipment)}
+              sx={{ height: 32, px: 1.5 }}
+            >
+              Fail
+            </Button>
+          </Stack>
+        </Stack>
+
+        {shipment.status === 'Failed' && shipment.driverNote.trim().length > 0 && (
+          <Alert
+            severity="error"
+            variant="outlined"
+            sx={{ mt: 1.5, py: 0.25, alignItems: 'center' }}
+          >
+            Failure note: {shipment.driverNote}
+          </Alert>
+        )}
+
+        <Collapse in={expanded} unmountOnExit>
+          <Divider sx={{ my: 2 }} />
+          <TableContainer
+            sx={{
+              border: `1px solid ${PALETTE.hairline}`,
+              borderRadius: '8px',
+            }}
+          >
+            <Table
+              size="small"
+              aria-label={`Manifest for ${shipment.trackingId}`}
+            >
+              <TableHead>
+                <TableRow sx={{ bgcolor: PALETTE.raised }}>
+                  <TableCell sx={{ fontWeight: 500, color: PALETTE.inkSecondary }}>
+                    Product Title
+                  </TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 500, color: PALETTE.inkSecondary }}>
+                    Qty
+                  </TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 500, color: PALETTE.inkSecondary }}>
+                    Unit Price
+                  </TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 500, color: PALETTE.inkSecondary }}>
+                    Subtotal
+                  </TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      </Collapse>
-    </Card>
+              </TableHead>
+              <TableBody>
+                {shipment.items.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell>{item.title}</TableCell>
+                    <TableCell align="right" sx={{ fontFamily: MONO_FONT, fontVariantNumeric: 'tabular-nums' }}>
+                      {item.quantity}
+                    </TableCell>
+                    <TableCell align="right" sx={{ fontFamily: MONO_FONT, fontVariantNumeric: 'tabular-nums' }}>
+                      {formatCurrency(item.price)}
+                    </TableCell>
+                    <TableCell align="right" sx={{ fontFamily: MONO_FONT, fontVariantNumeric: 'tabular-nums' }}>
+                      {formatCurrency(item.subtotal)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Collapse>
+      </Card>
+    </Box>
   );
 }

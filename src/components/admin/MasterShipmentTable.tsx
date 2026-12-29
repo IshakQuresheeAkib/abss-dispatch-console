@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import SearchIcon from '@mui/icons-material/Search';
-import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
 import {
   Box,
   Button,
@@ -30,11 +29,17 @@ import {
   updateShipmentPriority,
   updateShipmentStatus,
 } from '../../store/shipmentsSlice';
+import { MONO_FONT, PALETTE } from '../../theme';
 import type {
   Shipment,
   ShipmentPriority,
   ShipmentStatus,
 } from '../../types/shipment';
+import {
+  formatCurrency,
+  getPriorityTone,
+  getStatusTone,
+} from '../../utils/shipmentStyles';
 import { ManifestDialog } from './ManifestDialog';
 
 const STATUS_OPTIONS: readonly ShipmentStatus[] = [
@@ -54,52 +59,59 @@ const STICKY_LEFT_HEADER_SX = {
   position: 'sticky' as const,
   left: 0,
   zIndex: 4,
-  bgcolor: '#F8FAFC',
-  boxShadow: '2px 0 6px -2px rgba(15, 23, 42, 0.12)',
+  bgcolor: PALETTE.raised,
+  boxShadow: '2px 0 8px -4px rgba(24, 23, 21, 0.14)',
   whiteSpace: 'nowrap' as const,
-  fontWeight: 700,
-  minWidth: 120,
+  fontWeight: 500,
+  color: PALETTE.inkSecondary,
+  fontSize: '0.8125rem',
+  minWidth: 116,
 };
 
 const STICKY_LEFT_BODY_SX = {
   position: 'sticky' as const,
   left: 0,
   zIndex: 2,
-  bgcolor: '#FFFFFF',
-  boxShadow: '2px 0 6px -2px rgba(15, 23, 42, 0.12)',
+  bgcolor: PALETTE.surface,
+  boxShadow: '2px 0 8px -4px rgba(24, 23, 21, 0.14)',
   whiteSpace: 'nowrap' as const,
-  minWidth: 120,
+  minWidth: 116,
 };
 
 const STICKY_RIGHT_HEADER_SX = {
   position: 'sticky' as const,
   right: 0,
   zIndex: 4,
-  bgcolor: '#F8FAFC',
-  boxShadow: '-2px 0 6px -2px rgba(15, 23, 42, 0.12)',
+  bgcolor: PALETTE.raised,
+  boxShadow: '-2px 0 8px -4px rgba(24, 23, 21, 0.14)',
   whiteSpace: 'nowrap' as const,
-  fontWeight: 700,
-  minWidth: 130,
+  fontWeight: 500,
+  color: PALETTE.inkSecondary,
+  fontSize: '0.8125rem',
+  minWidth: 112,
 };
 
 const STICKY_RIGHT_BODY_SX = {
   position: 'sticky' as const,
   right: 0,
   zIndex: 2,
-  bgcolor: '#FFFFFF',
-  boxShadow: '-2px 0 6px -2px rgba(15, 23, 42, 0.12)',
+  bgcolor: PALETTE.surface,
+  boxShadow: '-2px 0 8px -4px rgba(24, 23, 21, 0.14)',
   whiteSpace: 'nowrap' as const,
-  minWidth: 130,
+  minWidth: 112,
 };
 
 const HEADER_CELL_SX = {
-  bgcolor: '#F8FAFC',
-  fontWeight: 700,
+  bgcolor: PALETTE.raised,
+  fontWeight: 500,
+  color: PALETTE.inkSecondary,
+  fontSize: '0.8125rem',
   whiteSpace: 'nowrap' as const,
 };
 
 const BODY_CELL_SX = {
   whiteSpace: 'nowrap' as const,
+  py: 1.25,
 };
 
 function buildManifestSummary(shipment: Shipment): string {
@@ -185,7 +197,7 @@ export function MasterShipmentTable() {
 
   return (
     <Box>
-      <Paper sx={{ p: 2, mb: 2 }}>
+      <Paper sx={{ p: 2, mb: 2, borderRadius: '12px' }}>
         <Stack
           direction={{ xs: 'column', lg: 'row' }}
           spacing={1.5}
@@ -204,13 +216,13 @@ export function MasterShipmentTable() {
               size="small"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Search by Tracking ID or Recipient..."
+              placeholder="Search by Tracking ID or Recipient"
               slotProps={{
                 htmlInput: { 'aria-label': 'Search shipments' },
                 input: {
                   startAdornment: (
                     <InputAdornment position="start">
-                      <SearchIcon fontSize="small" color="action" />
+                      <SearchIcon sx={{ fontSize: 18, color: PALETTE.inkMuted }} />
                     </InputAdornment>
                   ),
                 },
@@ -279,9 +291,11 @@ export function MasterShipmentTable() {
             {hasActiveFilters && (
               <Button
                 variant="outlined"
+                color="secondary"
                 size="small"
-                startIcon={<RestartAltIcon fontSize="small" />}
+                startIcon={<RestartAltIcon sx={{ fontSize: 16 }} />}
                 onClick={handleResetFilters}
+                sx={{ height: 36 }}
               >
                 Reset Filters
               </Button>
@@ -290,8 +304,12 @@ export function MasterShipmentTable() {
 
           <Typography
             variant="caption"
-            color="text.secondary"
-            sx={{ whiteSpace: 'nowrap', fontWeight: 500 }}
+            sx={{
+              whiteSpace: 'nowrap',
+              fontFamily: MONO_FONT,
+              fontVariantNumeric: 'tabular-nums',
+              color: PALETTE.inkSecondary,
+            }}
           >
             Showing {filteredShipments.length} of {allShipments.length} shipments
           </Typography>
@@ -303,6 +321,7 @@ export function MasterShipmentTable() {
         sx={{
           overflowX: 'auto',
           maxHeight: 540,
+          borderRadius: '12px',
         }}
       >
         <Table stickyHeader size="small" aria-label="Master shipment table">
@@ -330,7 +349,7 @@ export function MasterShipmentTable() {
               <TableRow>
                 <TableCell colSpan={10} align="center" sx={{ py: 5 }}>
                   <Typography variant="body2" color="text.secondary">
-                    No shipments match your active search or filters.
+                    No shipments match active search or filters
                   </Typography>
                 </TableCell>
               </TableRow>
@@ -341,6 +360,8 @@ export function MasterShipmentTable() {
                   : shipment.recipientName;
                 const fullAddress = `${shipment.streetAddress}, ${shipment.city}, ${shipment.state} ${shipment.postalCode}`;
                 const manifestSummary = buildManifestSummary(shipment);
+                const priorityTone = getPriorityTone(shipment.priority);
+                const statusTone = getStatusTone(shipment.status);
                 const manifestTooltip = (
                   <Box>
                     {shipment.items.map((item) => (
@@ -361,8 +382,11 @@ export function MasterShipmentTable() {
                     key={shipment.id}
                     hover
                     sx={{
+                      '&:hover': {
+                        bgcolor: '#FAF9F6',
+                      },
                       '&:hover td[data-sticky="true"]': {
-                        bgcolor: '#F8FAFC',
+                        bgcolor: '#FAF9F6',
                       },
                     }}
                   >
@@ -371,30 +395,35 @@ export function MasterShipmentTable() {
                         variant="body2"
                         noWrap
                         sx={{
-                          fontFamily: 'monospace',
-                          fontWeight: 700,
-                          color: 'primary.main',
+                          fontFamily: MONO_FONT,
+                          fontWeight: 500,
+                          fontSize: '0.8125rem',
+                          color: PALETTE.accent,
                         }}
                       >
                         {shipment.trackingId}
                       </Typography>
                     </TableCell>
 
-                    <TableCell sx={{ ...BODY_CELL_SX, maxWidth: 210 }}>
+                    <TableCell sx={{ ...BODY_CELL_SX, maxWidth: 216 }}>
                       <Tooltip title={recipientSummary} arrow placement="top-start">
-                        <Typography variant="body2" noWrap sx={{ maxWidth: 190 }}>
+                        <Typography variant="body2" noWrap sx={{ maxWidth: 196 }}>
                           {recipientSummary}
                         </Typography>
                       </Tooltip>
                     </TableCell>
 
                     <TableCell sx={BODY_CELL_SX}>
-                      <Typography variant="body2" noWrap>
+                      <Typography
+                        variant="caption"
+                        noWrap
+                        sx={{ fontFamily: MONO_FONT, color: PALETTE.inkSecondary }}
+                      >
                         {shipment.phone}
                       </Typography>
                     </TableCell>
 
-                    <TableCell sx={{ ...BODY_CELL_SX, maxWidth: 200 }}>
+                    <TableCell sx={{ ...BODY_CELL_SX, maxWidth: 204 }}>
                       <Tooltip title={fullAddress} arrow placement="top-start">
                         <Typography variant="body2" noWrap sx={{ maxWidth: 184 }}>
                           {shipment.streetAddress}
@@ -404,13 +433,19 @@ export function MasterShipmentTable() {
 
                     <TableCell sx={BODY_CELL_SX}>
                       <Typography variant="body2" noWrap>
-                        {shipment.city} / {shipment.postalCode}
+                        {shipment.city}{' '}
+                        <Box
+                          component="span"
+                          sx={{ fontFamily: MONO_FONT, fontSize: '0.78rem', color: PALETTE.inkMuted }}
+                        >
+                          / {shipment.postalCode}
+                        </Box>
                       </Typography>
                     </TableCell>
 
-                    <TableCell sx={{ ...BODY_CELL_SX, maxWidth: 220 }}>
+                    <TableCell sx={{ ...BODY_CELL_SX, maxWidth: 224 }}>
                       <Tooltip title={manifestTooltip} arrow placement="top-start">
-                        <Typography variant="body2" noWrap sx={{ maxWidth: 204 }}>
+                        <Typography variant="body2" noWrap sx={{ maxWidth: 204, color: PALETTE.inkSecondary }}>
                           {manifestSummary}
                         </Typography>
                       </Tooltip>
@@ -420,9 +455,14 @@ export function MasterShipmentTable() {
                       <Typography
                         variant="body2"
                         noWrap
-                        sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}
+                        sx={{
+                          fontFamily: MONO_FONT,
+                          fontWeight: 500,
+                          fontSize: '0.8125rem',
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
                       >
-                        ${shipment.codTotal.toFixed(2)}
+                        {formatCurrency(shipment.codTotal)}
                       </Typography>
                     </TableCell>
 
@@ -443,9 +483,15 @@ export function MasterShipmentTable() {
                         }
                         sx={{
                           minWidth: 112,
+                          bgcolor: priorityTone.bg,
+                          '& .MuiOutlinedInput-notchedOutline': {
+                            borderColor: priorityTone.border,
+                          },
                           '& .MuiSelect-select': {
                             py: 0.5,
                             fontSize: '0.8125rem',
+                            color: priorityTone.text,
+                            fontWeight: 500,
                           },
                         }}
                       >
@@ -471,10 +517,16 @@ export function MasterShipmentTable() {
                           )
                         }
                         sx={{
-                          minWidth: 148,
+                          minWidth: 150,
+                          bgcolor: statusTone.bg,
+                          '& .MuiOutlinedInput-notchedOutline': {
+                            borderColor: statusTone.border,
+                          },
                           '& .MuiSelect-select': {
                             py: 0.5,
                             fontSize: '0.8125rem',
+                            color: statusTone.text,
+                            fontWeight: 500,
                           },
                         }}
                       >
@@ -494,9 +546,15 @@ export function MasterShipmentTable() {
                       <Button
                         size="small"
                         variant="outlined"
-                        startIcon={<ShoppingBagOutlinedIcon fontSize="small" />}
+                        color="secondary"
                         onClick={() => setSelectedShipmentId(shipment.id)}
-                        sx={{ whiteSpace: 'nowrap' }}
+                        sx={{
+                          whiteSpace: 'nowrap',
+                          height: 30,
+                          px: 1.5,
+                          fontSize: '0.78rem',
+                          color: PALETTE.inkPrimary,
+                        }}
                       >
                         View Cart
                       </Button>
