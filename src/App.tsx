@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
-import { Box, CircularProgress, Paper, Typography } from '@mui/material';
+import { Box, CircularProgress } from '@mui/material';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AppShell } from './components/AppShell';
 import { RouteGuard } from './components/RouteGuard';
 import { useAuth } from './context/AuthContext';
 import { AdminPage } from './pages/AdminPage';
 import { LoginPage } from './pages/LoginPage';
+import { WorkspacePage } from './pages/WorkspacePage';
 import { useAppDispatch } from './store';
 import { seedShipmentsIfEmpty } from './store/shipmentsSlice';
 
@@ -36,21 +36,6 @@ function FallbackRedirect() {
   );
 }
 
-function WorkspacePlaceholder() {
-  return (
-    <AppShell title="Driver Workspace">
-      <Paper sx={{ p: 3 }}>
-        <Typography variant="h5" gutterBottom>
-          Driver Delivery Route
-        </Typography>
-        <Typography color="text.secondary">
-          Your assigned delivery stops and route checklist will appear here.
-        </Typography>
-      </Paper>
-    </AppShell>
-  );
-}
-
 export function App() {
   const dispatch = useAppDispatch();
 
@@ -66,7 +51,7 @@ export function App() {
           path="/workspace"
           element={
             <RouteGuard allowedRole="user">
-              <WorkspacePlaceholder />
+              <WorkspacePage />
             </RouteGuard>
           }
         />
